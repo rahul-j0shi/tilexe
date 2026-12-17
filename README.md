@@ -22,6 +22,12 @@ TileXe is a tile-level kernel compiler for Intel Iris Xe that runs Qwen3-0.6B an
 - Running Triton on Iris Xe (unsupported).
 - Models above 2B parameters.
 
+## Plan
+
+Thirteen phases, coloured by track, with each phase's exit gate and what it waits on. Details are in [section 5 of the blueprint](docs/tilexe_blueprint.md#5-phased-execution-plan).
+
+![TileXe 13-phase plan](docs/tilexe-plan.drawio.svg)
+
 ## Status
 
 Early stage — see the full project blueprint for architecture, phased execution plan and benchmark methodology: [docs/tilexe_blueprint.md](docs/tilexe_blueprint.md)
