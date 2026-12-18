@@ -28,6 +28,10 @@ Thirteen phases, coloured by track, with each phase's exit gate and what it wait
 
 ![TileXe 13-phase plan](docs/tilexe-plan.drawio.svg)
 
+## Learning path
+
+New to GPUs, kernels or compilers? The blueprint is retold from first principles as 23 short chapters with diagrams, in the order you'll need them, each ending with the phase it prepares you to build. Start at the [roadmap](docs/chapters/00-roadmap.md).
+
 ## Status
 
 Early stage — see the full project blueprint for architecture, phased execution plan and benchmark methodology: [docs/tilexe_blueprint.md](docs/tilexe_blueprint.md)
