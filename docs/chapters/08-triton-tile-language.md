@@ -17,14 +17,14 @@ Chapter 7 described the tile way of thinking. **Triton** is a well-known Python 
 
 | Triton | Meaning | Chapter 7 idea |
 | --- | --- | --- |
-| `@triton.jit` | "this function is a kernel" | |
+| `@triton.jit` | "this function is a kernel" | the kernel |
 | `tl.program_id(0)` | which tile am I? | program id |
 | `tl.arange(0, BLOCK)` | the numbers 0…BLOCK-1, as a tile | indices inside the tile |
 | `tl.load(ptr, mask=...)` | fetch a tile, skipping out-of-range spots | load + mask |
 | `tl.store(ptr, x, mask=...)` | write a tile | store + mask |
 | `tl.dot(a, b)` | multiply two tiles | tiled matmul's inner step |
-| `tl.constexpr` | a value fixed at compile time, like a tile size | |
-| `@triton.autotune` | try several tile sizes, keep the fastest | |
+| `tl.constexpr` | a value fixed at compile time, like a tile size | BM, BN, BK |
+| `@triton.autotune` | try several tile sizes, keep the fastest | choosing tile sizes |
 
 ## Vector addition in Triton
 
@@ -57,24 +57,17 @@ Each kernel gets a PyTorch fp32 reference and three test shapes:
 - **non-aligned:** sizes that aren't (tests the masks),
 - **size 1:** the smallest edge case.
 
-## Build: phase 3
+## Build: phase 3, part 1
 
-Study the words in the table, then write these kernels in `triton_ref/`, in this order (each one builds on the last):
+Phase 3 is eight Triton reference kernels in `triton_ref/`. Write the three that need only chapters 7 and 8 now, in this order:
 
 1. vector add
 2. row sum (a reduction)
-3. row softmax
-4. RMSNorm
-5. tiled matmul with `BLOCK_M`, `BLOCK_N`, `BLOCK_K`
-6. RoPE
-7. decode attention
-8. SwiGLU
+3. tiled matmul with `BLOCK_M`, `BLOCK_N`, `BLOCK_K`
 
-Write 1, 2 and 5 now; they need only chapters 7 and 8. Kernels 3, 4, 6, 7 and 8 are pieces of the language model, so write them after chapter 12 explains what they compute. Chapter 13 reminds you. Nothing else waits on this phase, so splitting it is fine.
+Test each in the interpreter against PyTorch, on the three shapes above. Then write a paragraph in `docs/lessons.md` on how the launch grid maps to blocks of work.
 
-Write a paragraph in `docs/lessons.md` on how the launch grid maps to blocks of work.
-
-**Done when (phase 3 gate):** all kernels pass their tests in the interpreter.
+The other five (softmax, RMSNorm, RoPE, decode attention and SwiGLU) are pieces of the language model. You'll write them in chapter 13, once chapter 12 has explained what they compute. Nothing else waits on this phase, so splitting it is fine.
 
 ![Phase 3: Triton reference kernels, in two rounds](diagrams/08-phase3-order.drawio.svg)
 

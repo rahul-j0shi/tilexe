@@ -3,7 +3,7 @@
 **Prerequisites:** chapters 4 (OpenCL), 5 (memory places), 6 (roofline), 7 (tiles), 9 (fp16, int8).
 **Blueprint coverage:** section 6 (K1, K2, model shapes), section 7 (CUDA to Iris Xe table), phase 4.
 
-This is where you learn GPU optimisation for real. You'll write matmul eight times, each version adding **one** idea, and measure what each idea buys. That sequence is the **ladder**. Later your compiler must reproduce the best rung automatically, so understanding each step here is the foundation for chapters 14–16.
+This is where you learn GPU optimisation for real. You'll write matmul seven times (eight with the stretch rung), each version adding **one** idea, and measure what each idea buys. That sequence is the **ladder**. Later your compiler must reproduce the best rung automatically, so understanding each step here is the foundation for chapters 14–16.
 
 ## The matmul optimization ladder
 
@@ -11,9 +11,9 @@ This is where you learn GPU optimisation for real. You'll write matmul eight tim
 | --- | --- | --- |
 | v0 | **Naive:** one work-item per output element, reads straight from global memory | 2, 4 |
 | v1 | **Work-group tiling:** 16×16 tiles of A and B staged in SLM, with barriers | 7 |
-| v2 | **Register blocking:** each work-item computes a small block (e.g. 4×4) of outputs, keeping it in registers. Each value it loads is reused 4 times in its own hands | 5 |
-| v3 | **Sub-group mapping:** fix the sub-group size (`intel_reqd_sub_group_size`), use sub-group **block reads** (one wide read shared by the lanes) and **shuffles** (pass a value to a neighbouring lane without memory) | 3 |
-| v4 | **Vector loads, unrolling, prefetch:** read `float4` (4 numbers in one load); **unroll** the inner loop (write it out several times so the GPU spends less time on loop bookkeeping); fetch the next tile early | 5, 7 |
+| v2 | **Register blocking:** each work-item computes a 4×4 block of outputs in registers, so each value it loads is used 4 times | 5 |
+| v3 | **Sub-group mapping:** fix the sub-group size (`intel_reqd_sub_group_size`), then use **block reads** (one wide read shared by the lanes) and **shuffles** (pass a value to another lane without memory) | 3 |
+| v4 | **Vector loads, unrolling, prefetch:** read 4 numbers per load (`float4`), **unroll** the inner loop to cut loop bookkeeping, and fetch the next tile early | 5, 7 |
 | v5 | **fp16 storage, fp32 accumulation** | 9 |
 | v6 | **int8 weights**, dequantized in registers | 9 |
 | v7 | *(stretch)* int8 × int8 with `dot_acc_sat` (**DP4A**) | 3, 9 |
@@ -36,7 +36,7 @@ On NVIDIA, the top rung would be "use Tensor Cores". Iris Xe has none, so the be
 
 GEMV is memory-bound (chapter 6), so the goal is different: get as close as possible to your measured **bandwidth**, and report **GB/s**, not GFLOPS.
 
-1. **Naive.**
+1. **Naive:** one work-item per output element.
 2. **Coalesced row reads:** neighbouring work-items read neighbouring weights of the same row.
 3. **Sub-group reduction:** the lanes each sum part of a row, then combine their partial sums with sub-group operations instead of SLM.
 4. **fp16 and int8 versions:** fewer bytes per weight, so more weights per second at the same GB/s.
