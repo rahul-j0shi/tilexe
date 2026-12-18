@@ -47,13 +47,7 @@ GPU and CPU add numbers in different orders, so results differ in the last digit
 - **Prompt set:** 20 fixed prompts with short checkable answers (facts, arithmetic, a translation, a small code task); compare with Hugging Face.
 - **Health:** watch for repetition, and check the stop token appears when it should.
 
-## Understanding checklist
+## Review questions
 
-When you can answer these without notes, you've learned what the project set out to teach:
-
-- Why is single-token decode limited by memory bandwidth, and how does the roofline show it?
-- What is a sub-group, what does a sub-group reduction replace, and how does tile size change SLM use?
-- What does a tile language hide, and what does it cost when the compiler guesses wrong?
-- How does one `tl.dot` become an `mma`, and what replaces it on hardware without matrix units?
-- Why does quantizing the LM head matter for the 1.7B model?
-- Which change in your matmul ladder gave the biggest gain on your roofline?
+- Why must every speed number come from code that just passed its correctness check?
+- Why compare int8 and fp16 with perplexity, not only with layer-by-layer cosine similarity?

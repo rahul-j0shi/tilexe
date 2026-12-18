@@ -5,16 +5,6 @@
 
 You've built every part. This chapter turns it into a finished, reproducible project that someone else can check.
 
-## Build: phase 13
-
-1. On a clean boot, plugged in, fixed power profile: `make bench-hw bench-kernels bench-model eval`.
-2. Run the baselines from chapter 22 on the same prompts.
-3. `make report` builds `report.md` and every chart from the raw files.
-4. Write the README, record a short terminal demo of the chat, and finish `docs/lessons.md`.
-5. Tag `v1.0` and archive the results.
-
-**Done when (phase 13 gate):** every claim traces back to a result file.
-
 ## Key figures
 
 The blueprint lists 13 (F1–F13). The three headline ones for the README:
@@ -49,6 +39,16 @@ The likeliest surprise: **decode on Iris Xe may be no faster than the CPU.** Tha
 
 ![The 13 phases and the seven decision gates](diagrams/23-gates.drawio.svg)
 
+## Build: phase 13
+
+1. On a clean boot, plugged in, fixed power profile: `make bench-hw bench-kernels bench-model eval`.
+2. Run the baselines from chapter 22 on the same prompts.
+3. `make report` builds `report.md` and every chart from the raw files.
+4. Write the README, record a short terminal demo of the chat, and finish `docs/lessons.md`.
+5. Tag `v1.0` and archive the results.
+
+**Done when (phase 13 gate):** every claim traces back to a result file.
+
 ## Definition of done
 
 - All 13 phase gates passed.
@@ -57,6 +57,17 @@ The likeliest surprise: **decode on Iris Xe may be no faster than the CPU.** Tha
 - The report builds from the archived results, and the README is complete.
 
 ![Definition of done](diagrams/23-definition-of-done.drawio.svg)
+
+## What you should now understand
+
+When you can answer these without notes, you've learned what the project set out to teach:
+
+- Why is single-token decode limited by memory bandwidth, and how does the roofline show it?
+- What is a sub-group, what does a sub-group reduction replace, and how does tile size change SLM use?
+- What does a tile language hide, and what does it cost when the compiler guesses wrong?
+- How does one `tl.dot` become an `mma`, and what replaces it on hardware without matrix units?
+- Why does quantizing the LM head matter for the 1.7B model?
+- Which change in your matmul ladder gave the biggest gain on your roofline?
 
 ## Stretch goals
 
