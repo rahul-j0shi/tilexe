@@ -1,15 +1,15 @@
-# Chapter 13: The other kernels
+# Chapter 13: Transformer kernels and operator fusion
 
-**You need:** chapters 7 (reductions, fusion), 10 (sub-group reduction), 12 (what each piece computes).
-**Serves blueprint:** section 6 (K3–K13, fusion plan), phase 5, and the rest of phase 3.
+**Prerequisites:** chapters 7 (reductions, fusion), 10 (sub-group reduction), 12 (what each piece computes).
+**Blueprint coverage:** section 6 (K3–K13, fusion plan), phase 5, and the rest of phase 3.
 
 Chapter 12 listed every piece of a layer. Matmul and GEMV are done (chapter 10). Everything else is small and **memory-bound**: little maths per byte. So the goal for each is high **GB/s**, and later, fusing them into neighbours so their data never makes a round trip to memory.
 
-## Finish phase 3 first
+## Completing phase 3
 
 Now that you know what they compute, write the remaining Triton references from chapter 8: softmax, RMSNorm, RoPE, decode attention and SwiGLU. They become the answer key for the OpenCL versions below.
 
-## The kernels, and how each maps to work-groups
+## Kernel catalog and work-group mapping
 
 | Kernel | Computes | How to split the work |
 | --- | --- | --- |
@@ -29,7 +29,7 @@ Decode attention reads the whole KV cache for every token, so its speed is set b
 
 ![Every kernel the model needs, and what limits its speed](diagrams/13-kernel-map.drawio.svg)
 
-## Fusion: fewer trips, fewer launches
+## Operator fusion
 
 Each separate kernel writes its result to memory and the next one reads it back. Each one also costs a launch (chapter 6). **Fusion** merges neighbours into one kernel:
 
@@ -45,7 +45,7 @@ About 17 launches per layer become about 8. Per token: ~480 → ~230. You'll do 
 
 ![Fusion: about 17 launches per layer become about 8](diagrams/13-fusion.drawio.svg)
 
-## Write a spec before each kernel
+## Kernel specifications
 
 Blueprint section 6 has a template for `docs/kernel_specs.md`. Before coding each kernel, write down: its inputs and shapes, which memory space each tile lives in, the tunable sizes, the edge cases (size 1, non-multiple sizes, full context), the PyTorch reference and its tolerance, and whether it's graded in GFLOPS or GB/s. Ten minutes of writing saves an hour of debugging.
 
@@ -57,7 +57,7 @@ Blueprint section 6 has a template for `docs/kernel_specs.md`. Before coding eac
 
 **Done when (phase 5 gate):** all pass their tolerance tests.
 
-## Check yourself
+## Review questions
 
 - Why is decode attention memory-bound even though it does dot products?
 - What two costs does fusion save?

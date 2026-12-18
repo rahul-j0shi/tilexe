@@ -1,7 +1,7 @@
-# Chapter 4: Talking to the GPU with OpenCL
+# Chapter 4: OpenCL programming
 
-**You need:** chapter 3 (kernel, work-item, work-group).
-**Serves blueprint:** section 3 (design decisions), section 4 (repo, conventions), phase 1.
+**Prerequisites:** chapter 3 (kernel, work-item, work-group).
+**Blueprint coverage:** section 3 (design decisions), section 4 (repo, conventions), phase 1.
 
 Chapter 3 said a kernel runs on many work-items. But your program starts on the CPU. How does it hand work to the GPU? Through **OpenCL**.
 
@@ -14,7 +14,7 @@ The host's job: prepare data, send the kernel, say "go", wait, read the result.
 
 ![The host (Python on the CPU) hands work to the device (GPU)](diagrams/04-host-and-device.drawio.svg)
 
-## OpenCL in six pieces
+## Core OpenCL objects
 
 OpenCL is a standard way to talk to GPUs from many vendors. You'll use it from Python through **pyopencl**.
 
@@ -29,7 +29,7 @@ OpenCL is a standard way to talk to GPUs from many vendors. You'll use it from P
 
 Kernels are written in **OpenCL C**, a small C dialect. The driver compiles it **while your program runs**, the first time you use it. Compiling at the last moment is called **JIT** (just-in-time). This is why TileXe can generate code and run it straight away.
 
-## A first kernel: vector add
+## First kernel: vector addition
 
 ```c
 __kernel void add(__global const float* a,
@@ -48,26 +48,26 @@ The host launches it with a **global size** (total work-items, e.g. 1,000,000) a
 
 ![Vector add: work-item i computes c(i) = a(i) + b(i)](diagrams/04-vector-add.drawio.svg)
 
-## Profiling: timing on the GPU itself
+## Profiling with device events
 
 Timing with a stopwatch on the host includes waiting, Python overhead and queueing. Instead, turn on profiling on the queue; each event then records exactly when the GPU **started and finished** the kernel. `end − start` is the true kernel time. Every speed number in TileXe comes from this.
 
-## Checking the answer
+## Validating results
 
 Never trust a GPU result you haven't checked. Compute the same thing with NumPy (or PyTorch) on the CPU and compare. For vector add they should match exactly. For harder kernels you'll allow a tiny difference (a **tolerance**, chapter 21).
 
-## Why OpenCL and not something else?
+## Why OpenCL
 
 Intel also offers SYCL and Level Zero. The blueprint picks OpenCL because the runtime is a small package, it exposes everything you need (sub-groups, shared local memory, Intel's fast block reads), and the alternatives either need a multi-gigabyte toolkit or rely on matrix hardware Iris Xe doesn't have.
 
-## Good habits from day one
+## Engineering practices
 
 - **One repo**, laid out as in blueprint section 4. Create only the folders you need as you go.
 - **Commit after each working step**, and tag the end of each phase (`phase-1-done`).
 - **Seeded random inputs**, so a run gives the same numbers every time.
 - **Write down surprises** in `docs/lessons.md` after each phase. It becomes your write-up later.
 
-## Build: phase 1, second half
+## Build: device probe (phase 1, part 2)
 
 1. Write `bench/probe.py`: use pyopencl to read the device name, compute units, clock, global and local memory, max work-group size, sub-group sizes and extensions. Add CPU model, RAM size and type, kernel and driver versions.
 2. Run the vector-add kernel above with profiling on. Compare against NumPy. Print the kernel time from the event.
@@ -78,7 +78,7 @@ Intel also offers SYCL and Level Zero. The blueprint picks OpenCL because the ru
 
 ![Phase 1, second half: prove the GPU works and record the machine](diagrams/04-phase1-build.drawio.svg)
 
-## Check yourself
+## Review questions
 
 - Why is the kernel compiled at run time rather than ahead of time?
 - Why use event timestamps instead of timing on the host?

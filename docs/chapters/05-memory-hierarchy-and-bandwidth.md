@@ -1,11 +1,11 @@
-# Chapter 5: Memory decides speed
+# Chapter 5: The memory hierarchy and bandwidth
 
-**You need:** chapters 2–4.
-**Serves blueprint:** section 2 (decode ceiling), section 13 (coalescing, bank conflict, register pressure); concepts for phases 2, 4, 5.
+**Prerequisites:** chapters 2–4.
+**Blueprint coverage:** section 2 (decode ceiling), section 13 (coalescing, bank conflict, register pressure); concepts for phases 2, 4, 5.
 
 You now know how to run a kernel. The surprise of GPU work: the maths is usually cheap. **Fetching the numbers** is what's slow.
 
-## Three places a number can live
+## The memory hierarchy
 
 Think of a desk in a library.
 
@@ -19,11 +19,11 @@ Rule: fetch from the shelves **once**, keep it on the table or in your hands, an
 
 ![Where a number can live: smaller is faster](diagrams/05-memory-places.drawio.svg)
 
-## Bandwidth: the speed of the shelves
+## Memory bandwidth
 
 **Bandwidth** is how many bytes per second memory can deliver, in **GB/s**. A similar laptop measured about 26.5 GB/s. You'll measure yours in chapter 6. (It depends on whether your RAM is in dual-channel mode.)
 
-## The number that predicts model speed
+## The decode speed limit
 
 To generate one word, the model must read **every weight once**. So:
 
@@ -37,7 +37,7 @@ No clever kernel beats this ceiling. It's why the project keeps saying generatio
 
 ![Words per second ≤ bandwidth ÷ bytes of weights (Qwen3-1.7B, 26.5 GB/s)](diagrams/05-decode-ceiling.drawio.svg)
 
-## Three ways to waste bandwidth
+## Common bandwidth losses
 
 **1. Uncoalesced reads.** Memory delivers data in chunks. If work-item 0 reads slot 0, item 1 reads slot 1, and so on, one chunk serves many work-items. That's **coalescing**. If they read slots far apart, each needs its own chunk, and most of each chunk is thrown away.
 
@@ -47,11 +47,11 @@ No clever kernel beats this ceiling. It's why the project keeps saying generatio
 
 **3. Register pressure.** If each work-item keeps too many values in its hands, the GPU can run fewer work-items at once, or spills values back to slow memory.
 
-## Shared RAM: a twist on your laptop
+## Memory shared between CPU and GPU
 
 The CPU and GPU share RAM and its bandwidth. So "run half on the CPU and half on the GPU" doesn't double your speed the way it would with a separate graphics card. Chapter 19 tests exactly this.
 
-## Check yourself
+## Review questions
 
 - Why does a 1.7B model generate words faster in int8 than in fp16, even with the same kernel design?
 - What does "fetch once, use many times" mean in terms of the three memory places?

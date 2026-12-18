@@ -1,11 +1,11 @@
-# Chapter 11: How a language model works
+# Chapter 11: Transformer inference
 
-**You need:** chapters 1, 2 (matmul, GEMV), 5 (bandwidth), 9 (dtypes).
-**Serves blueprint:** section 2 (model sizes, KV cache), section 3 (one decode step), section 8 (prefill, decode); concepts for phases 9–11.
+**Prerequisites:** chapters 1, 2 (matmul, GEMV), 5 (bandwidth), 9 (dtypes).
+**Blueprint coverage:** section 2 (model sizes, KV cache), section 3 (one decode step), section 8 (prefill, decode); concepts for phases 9–11.
 
 You now know how to make matmul fast. This chapter shows where all those matmuls come from: what Qwen3 actually does with your text. Chapter 12 opens up one layer.
 
-## Step 1: text becomes tokens
+## Tokenization
 
 The model doesn't see letters or words. A **tokenizer** chops text into pieces called **tokens** (often a word or part of a word) and gives each a number.
 
@@ -17,11 +17,11 @@ The model doesn't see letters or words. A **tokenizer** chops text into pieces c
 
 Qwen3 knows 151,936 different tokens. That list is its **vocabulary**.
 
-## Step 2: tokens become vectors (embedding)
+## Embedding
 
 Each token number picks one row from a big table called the **embedding**. For Qwen3-1.7B each row has 2,048 numbers. So a token becomes a vector of 2,048 numbers, the **hidden state**. This is just a lookup, no maths.
 
-## Step 3: the vectors pass through 28 layers
+## Decoder layers
 
 Both Qwen3 models have **28 layers**, stacked. Each layer takes the hidden states and refines them, mostly with matmuls. Two things happen in each layer:
 
@@ -30,13 +30,13 @@ Both Qwen3 models have **28 layers**, stacked. Each layer takes the hidden state
 
 After each part, the result is **added back** to what came in. That running sum is the **residual stream**. Chapter 12 explains both parts.
 
-## Step 4: vectors become scores (LM head)
+## LM head and logits
 
 After the last layer, one more matmul turns the final hidden state (2,048 numbers) into **151,936 scores**, one per token in the vocabulary. These scores are the **logits**. This matmul is the **LM head**.
 
 In Qwen3 the LM head reuses the embedding table (they're **tied**). It's huge: 311 million weights in the 1.7B model, read for every generated token. That's why it must be quantized too.
 
-## Step 5: pick the next token (sampling)
+## Sampling
 
 - **Greedy:** pick the highest score. Same input always gives the same output, which is what tests need.
 - **Temperature, top-k, top-p:** add controlled randomness for a more natural chat.
@@ -45,7 +45,7 @@ Add the chosen token to the text and go back to step 2.
 
 ![From your text to the next token](diagrams/11-model-pipeline.drawio.svg)
 
-## Two phases: prefill and decode
+## Prefill and decode
 
 - **Prefill:** process the whole prompt at once. With a 512-token prompt, M = 512, so every projection is a real matmul. Compute-bound. Fast per token.
 - **Decode:** generate one token at a time. M = 1, so every projection is a **GEMV**. Memory-bound: every weight is read once per token (chapter 5's ceiling).
@@ -54,7 +54,7 @@ This is why the blueprint expects big wins on prefill and modest ones on decode.
 
 ![Prefill reads the prompt at once; decode adds one token at a time](diagrams/11-prefill-vs-decode.drawio.svg)
 
-## The KV cache: don't redo the past
+## The KV cache
 
 Attention needs information from every earlier token. Recomputing it each step would be wasteful, so each layer **stores** two vectors per past token, the **K** (key) and **V** (value), and reuses them. That store is the **KV cache**.
 
@@ -62,7 +62,7 @@ Size per token: 28 layers × 8 heads × 128 numbers × 2 bytes × 2 (K and V) = 
 
 ![The KV cache: keep each past token's K and V instead of recomputing them](diagrams/11-kv-cache.drawio.svg)
 
-## Check yourself
+## Review questions
 
 - Why is decode a GEMV while prefill is a matmul?
 - What would happen to speed if you dropped the KV cache?

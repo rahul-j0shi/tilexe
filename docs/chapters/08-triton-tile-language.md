@@ -1,11 +1,11 @@
-# Chapter 8: Triton, a tile language someone else built
+# Chapter 8: Triton: a tile-level language
 
-**You need:** chapter 7 (tiles, program instance, masks).
-**Serves blueprint:** section 3 (Triton kept separate), section 4 (interpreter), phase 3.
+**Prerequisites:** chapter 7 (tiles, program instance, masks).
+**Blueprint coverage:** section 3 (Triton kept separate), section 4 (interpreter), phase 3.
 
 Chapter 7 described the tile way of thinking. **Triton** is a well-known Python language built on exactly that idea. Learning it first shows you what your own compiler should feel like to use.
 
-## Where Triton fits in TileXe
+## Triton's role in TileXe
 
 - Triton can't run on Iris Xe (Intel's Triton backend doesn't support it).
 - So you use Triton in two places only: its **interpreter** on the laptop (runs kernels slowly on the CPU, good for checking answers), and a real **NVIDIA T4** later (chapter 20).
@@ -13,7 +13,7 @@ Chapter 7 described the tile way of thinking. **Triton** is a well-known Python 
 
 ![Two ways to describe the same work](diagrams/08-opencl-vs-triton-view.drawio.svg)
 
-## The handful of Triton words
+## Core Triton operations
 
 | Triton | Meaning | Chapter 7 idea |
 | --- | --- | --- |
@@ -26,7 +26,7 @@ Chapter 7 described the tile way of thinking. **Triton** is a well-known Python 
 | `tl.constexpr` | a value fixed at compile time, like a tile size | |
 | `@triton.autotune` | try several tile sizes, keep the fastest | |
 
-## Vector add in Triton
+## Vector addition in Triton
 
 ```python
 @triton.jit
@@ -45,11 +45,11 @@ The **launch grid** is the number of program instances: for n = 10,000 and BLOCK
 
 ![n = 10,000 and BLOCK = 1024 gives a grid of 10 programs](diagrams/08-launch-grid.drawio.svg)
 
-## The interpreter
+## The Triton interpreter
 
 Set `TRITON_INTERPRET=1` and Triton runs the kernel in plain Python on the CPU. It's slow, so keep test shapes small, but it lets you check correctness with no GPU at all.
 
-## Testing every kernel
+## Kernel testing
 
 Each kernel gets a PyTorch fp32 reference and three test shapes:
 
@@ -78,7 +78,7 @@ Write a paragraph in `docs/lessons.md` on how the launch grid maps to blocks of 
 
 ![Phase 3: Triton reference kernels, in two rounds](diagrams/08-phase3-order.drawio.svg)
 
-## Check yourself
+## Review questions
 
 - What does Triton hide from you that OpenCL makes you write?
 - Why is the mask needed even when you choose the block size yourself?

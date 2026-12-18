@@ -1,7 +1,7 @@
-# Chapter 23: Finishing the project
+# Chapter 23: Final evaluation and release
 
-**You need:** everything before.
-**Serves blueprint:** sections 11 (risks and gates), 12 (deliverables), phase 13.
+**Prerequisites:** everything before.
+**Blueprint coverage:** sections 11 (risks and gates), 12 (deliverables), phase 13.
 
 You've built every part. This chapter turns it into a finished, reproducible project that someone else can check.
 
@@ -15,7 +15,7 @@ You've built every part. This chapter turns it into a finished, reproducible pro
 
 **Done when (phase 13 gate):** every claim traces back to a result file.
 
-## The charts that tell the story
+## Key figures
 
 The blueprint lists 13 (F1–F13). The three headline ones for the README:
 
@@ -23,7 +23,7 @@ The blueprint lists 13 (F1–F13). The three headline ones for the README:
 - **model speed** against the baselines (chapters 19, 22),
 - the **T4**: fp16 vs fp32 `tl.dot` vs cuBLAS (chapter 20).
 
-## Honesty rules
+## Reporting rules
 
 - Quote only your own measured numbers, with the hardware and commit named.
 - Say "on an i7-1355U with Iris Xe" every time.
@@ -31,7 +31,7 @@ The blueprint lists 13 (F1–F13). The three headline ones for the README:
 - State quantization differences beside every baseline.
 - Credit Triton, Qwen, Hugging Face and llama.cpp. Share conversion scripts, not converted model files, and check the model licences.
 
-## When things go wrong (the decision gates)
+## Decision gates
 
 You've met these at the end of each build. In one place:
 
@@ -58,7 +58,7 @@ The likeliest surprise: **decode on Iris Xe may be no faster than the CPU.** Tha
 
 ![Definition of done](diagrams/23-definition-of-done.drawio.svg)
 
-## After done (stretch goals, in order)
+## Stretch goals
 
 1. int8 activations with DP4A for prefill
 2. int4 weights
@@ -67,7 +67,7 @@ The likeliest surprise: **decode on Iris Xe may be no faster than the CPU.** Tha
 5. a second backend (e.g. Vulkan), to show the IR isn't tied to OpenCL
 6. building triton-cpu to compare with your CPU baseline
 
-## Check yourself
+## Review questions
 
 - Could a stranger clone your repo and get your numbers? What would they need?
 - Which of your results surprised you most, and can you explain it with the roofline?

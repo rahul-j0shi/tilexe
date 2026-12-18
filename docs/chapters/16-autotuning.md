@@ -1,11 +1,11 @@
 # Chapter 16: Autotuning
 
-**You need:** chapters 6 (measuring), 8 (`@triton.autotune`), 15 (passes and their choices).
-**Serves blueprint:** section 7 (autotuner), phase 8.
+**Prerequisites:** chapters 6 (measuring), 8 (`@triton.autotune`), 15 (passes and their choices).
+**Blueprint coverage:** section 7 (autotuner), phase 8.
 
 Chapter 15's passes make many choices: tile sizes, work-group shape, sub-group size, unroll factor, whether to use SLM, vector width. The best choice changes with the matrix shape. Rather than guess, **try them and time them**. That's autotuning.
 
-## The configuration
+## Tuning configuration
 
 One set of choices is a **config**:
 
@@ -13,7 +13,7 @@ One set of choices is a **config**:
 Config(BM, BN, BK, wg_shape, sg_size, unroll, use_slm, vec_width)
 ```
 
-## Four steps
+## Tuning procedure
 
 1. **Search space:** list the options. Powers of two within device limits; sub-group sizes only from what `clinfo` reported.
 2. **Prune:** throw out configs that can't work: need more SLM than the device has, exceed the max work-group size, or don't divide the tile evenly. This often removes most of the list for free.
@@ -22,7 +22,7 @@ Config(BM, BN, BK, wg_shape, sg_size, unroll, use_slm, vec_width)
 
 ![Autotuning: try configs, time them, keep the winner](diagrams/16-autotune-loop.drawio.svg)
 
-## A picture: the heatmap
+## Tuning heatmap
 
 Pick the two settings that matter most (say BM and BN), and colour each square by GFLOPS:
 
@@ -30,7 +30,7 @@ Pick the two settings that matter most (say BM and BN), and colour each square b
 
 You'll see the best spot, and that its neighbours are often nearly as good.
 
-## Is tuning worth it?
+## Reporting tuning cost
 
 Report: tuning time, default speed, tuned speed, and the winning config. If tuning takes ten minutes to gain 2%, say so.
 
@@ -40,7 +40,7 @@ Search space, pruning, timing loop, JSON cache, and the matmul heatmap.
 
 **Done when (phase 8 gate):** tuned beats default on at least 3 shapes.
 
-## Check yourself
+## Review questions
 
 - Why must the cache key include the driver version?
 - Why prune before timing instead of just timing everything?

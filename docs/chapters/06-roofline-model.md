@@ -1,16 +1,16 @@
-# Chapter 6: Measuring the hardware and the roofline
+# Chapter 6: Hardware characterization and the roofline model
 
-**You need:** chapters 2 (FLOPs), 4 (profiling), 5 (bandwidth).
-**Serves blueprint:** section 2 (peaks), section 6 (what bounds each regime), section 9 (definitions), phase 2.
+**Prerequisites:** chapters 2 (FLOPs), 4 (profiling), 5 (bandwidth).
+**Blueprint coverage:** section 2 (peaks), section 6 (what bounds each regime), section 9 (definitions), phase 2.
 
 Chapter 5 said memory usually limits you, and chapter 2 counted FLOPs. Now you measure your machine's two limits and put them on one chart.
 
-## Two ceilings
+## Peak compute and peak bandwidth
 
 1. **Peak compute:** the most FLOPs per second the GPU can do. Guess for Iris Xe: 96 EUs × 16 FLOPs per clock × 1.3 GHz ≈ **2 TFLOPS** (2,000 GFLOPS) in fp32. Treat it as a guess until you measure.
 2. **Peak bandwidth:** the most bytes per second memory delivers. Unknown until measured; ~26.5 GB/s on a similar laptop.
 
-## Arithmetic intensity: work per byte
+## Arithmetic intensity
 
 **Arithmetic intensity** = FLOPs done ÷ bytes moved.
 
@@ -18,7 +18,7 @@ Chapter 5 said memory usually limits you, and chapter 2 counted FLOPs. Now you m
 - GEMV with fp16 weights: each 2-byte weight is used in one multiply-add (2 FLOPs) → **1 FLOP/byte**. With int8 weights (1 byte) → **2 FLOP/byte**.
 - Matmul with M = 512 (prompt processing): each weight is reused 512 times → hundreds of FLOPs per byte.
 
-## The roofline: one chart that explains everything
+## The roofline model
 
 Plot achievable GFLOPS (up) against arithmetic intensity (across), both on log scales.
 
@@ -30,13 +30,13 @@ Plot achievable GFLOPS (up) against arithmetic intensity (across), both on log s
 
 Generating words (GEMV, ~1–2 FLOP/byte) is far left: bandwidth-bound, so grade it in **GB/s**. Reading the prompt (matmul, M = 512) is right: compute-bound, so grade it in **GFLOPS**. Every kernel you write gets a dot on this chart, and its distance below the roof tells you how much is left to gain.
 
-## Other things worth measuring
+## Additional measurements
 
 - **Launch overhead:** the fixed cost of starting any kernel. Time 1,000 empty ones. One generated word needs ~480 launches, so this adds up.
 - **SLM bandwidth:** how fast the shared table is.
 - **Sustained behaviour:** a 15-watt laptop chip heats up and slows down. Run 5 minutes and log clock and temperature.
 
-## Measuring honestly (a first taste)
+## Measurement basics
 
 One run proves nothing. For every measurement:
 
@@ -61,7 +61,7 @@ Chapter 22 goes deeper.
 
 ![Phase 2: measure the machine, then draw its roofline](diagrams/06-phase2-measure.drawio.svg)
 
-## Check yourself
+## Review questions
 
 - Why is generating text memory-bound but reading a long prompt compute-bound?
 - What does it mean if a kernel's dot sits far below the slanted part of the roof?

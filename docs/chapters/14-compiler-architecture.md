@@ -1,15 +1,15 @@
-# Chapter 14: What a compiler is (DSL, IR, lowering)
+# Chapter 14: Compiler architecture: DSL, IR and lowering
 
-**You need:** chapters 4 (OpenCL, JIT), 7 (program instance), 8 (Triton), 10 (hand-written kernels).
-**Serves blueprint:** section 3 (module contracts), section 7 (language surface, IR ops), phase 6.
+**Prerequisites:** chapters 4 (OpenCL, JIT), 7 (program instance), 8 (Triton), 10 (hand-written kernels).
+**Blueprint coverage:** section 3 (module contracts), section 7 (language surface, IR ops), phase 6.
 
 You've now written the same kernels in Triton and by hand in OpenCL. The OpenCL versions are long and tied to Iris Xe. Your compiler's job: let you write the short, Triton-like version, and **produce** the OpenCL for you.
 
-## The pipeline in one line
+## Compiler pipeline
 
 ![What your compiler does with one decorated Python function](diagrams/14-compiler-pipeline.drawio.svg)
 
-## DSL: the language you write in
+## The DSL
 
 A **DSL** (domain-specific language) is a small language for one job. TileXe's is ordinary-looking Python with a decorator:
 
@@ -30,11 +30,11 @@ Read it with chapter 7 in mind: one program instance, one output tile, slide alo
 
 The rules: tile sizes are `Const` powers of two fixed at compile time; memory is touched only through `tile_load` and `tile_store`; unsupported Python (recursion, exceptions) gives a clear error pointing at the line.
 
-## AST: reading your Python
+## Parsing Python into an AST
 
 Python can hand you a function's own source as a tree: "a `for` loop, whose body has an assignment, whose right side is a call to `tile_dot`…". That tree is the **AST** (abstract syntax tree). Python's `inspect` and `ast` modules give it to you for free. Your decorator walks that tree and builds the IR.
 
-## IR: the compiler's own version of the program
+## The tile IR
 
 An **IR** (intermediate representation) is how the compiler holds the program internally: a simple, regular list of operations that's easy to inspect and rewrite. TileXe's IR operations are exactly the tile words: `program_id`, `tile_load`, `tile_store`, `tile_dot`, `tile_reduce`, `tile_map` (elementwise maths), `tile_broadcast`, `tile_cast`, constants and counted loops.
 
@@ -53,11 +53,11 @@ The IR uses **SSA** form: each value is assigned once and never changed. `acc = 
 - The **verifier** checks the IR makes sense: shapes line up for `tile_dot`, dtypes match, constants are constant.
 - The **printer** writes the IR as readable text. You'll compare this text to saved "golden" files in tests, so any change in what the compiler produces shows up immediately.
 
-## Lowering: turning tile ops into OpenCL
+## Lowering to OpenCL C
 
 **Lowering** means translating a high-level op into lower-level ones. The first version should be the simplest that works: **naive lowering**, one work-item per output element, like matmul v0. Slow but correct. Speed comes in chapter 15.
 
-## The runtime: the host side, tidied
+## The runtime
 
 Wrap what you did by hand in chapter 4 into small classes: `Device`, `Buffer` (with a pool, so buffers are reused, not reallocated), `Kernel` with a `launch`, and profiling through events.
 
@@ -70,7 +70,7 @@ Wrap what you did by hand in chapter 4 into small classes: `Device`, `Buffer` (w
 
 **Done when (phase 6 gate):** vector add, softmax and matmul compile end to end, run correctly, and their IR prints.
 
-## Check yourself
+## Review questions
 
 - What does the DSL hide that your chapter 10 kernels had to spell out?
 - Why build a separate IR instead of going straight from AST to OpenCL text?

@@ -1,7 +1,7 @@
-# Chapter 19: The engine, fusion and scheduling
+# Chapter 19: The inference engine and runtime scheduling
 
-**You need:** chapters 11 (sampling, prefill, decode), 13 (fusion plan), 16 (tuned configs), 18 (a correct forward pass).
-**Serves blueprint:** section 3 (Python host), section 8 (engine interface, generation), phase 11.
+**Prerequisites:** chapters 11 (sampling, prefill, decode), 13 (fusion plan), 16 (tuned configs), 18 (a correct forward pass).
+**Blueprint coverage:** section 3 (Python host), section 8 (engine interface, generation), phase 11.
 
 Chapter 18 gave you a forward pass that's correct. The **engine** wraps it into something you can chat with, then makes it faster by cutting waste around the kernels.
 
@@ -11,7 +11,7 @@ Chapter 18 gave you a forward pass that's correct. The **engine** wraps it into 
 
 Sampling options: greedy (tests), and temperature, top-k, top-p (chat). Stream each token to the screen as it's chosen.
 
-## Where time is lost outside the kernels
+## Host overhead
 
 At decode, each token needs hundreds of tiny kernel launches. Python and the driver add a little time to each. Four fixes:
 
@@ -22,13 +22,13 @@ At decode, each token needs hundreds of tiny kernel launches. Python and the dri
 
 ![Don't wait after each kernel: queue them, wait once per token](diagrams/19-host-overhead.drawio.svg)
 
-## The hybrid test
+## Hybrid CPU-GPU experiment
 
 Idea: prefill on the GPU (it's good at that), decode on the CPU. But on your laptop they share memory bandwidth (chapter 5), so the gain may be small. Measure it and report it either way. A clear "it didn't help, and here's why" is a real result.
 
 ![The hybrid test: GPU prefill, CPU decode, one shared memory](diagrams/19-hybrid-test.drawio.svg)
 
-## The finished interface
+## Engine interface
 
 ```bash
 python -m tilexe.engine.chat --model Qwen/Qwen3-1.7B --dtype int8
@@ -42,7 +42,7 @@ Generation loop and sampling, graph fusion with launch counts, host-overhead fix
 
 **Done when (phase 11 gate):** 1.7B int8 chats coherently, and launches per token are reduced.
 
-## Check yourself
+## Review questions
 
 - Why does waiting after every kernel slow decode down so much?
 - What would you expect from the hybrid test on a laptop with shared RAM, and why?

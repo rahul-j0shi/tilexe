@@ -1,11 +1,11 @@
-# Chapter 22: Benchmarking honestly
+# Chapter 22: Benchmark methodology
 
-**You need:** chapter 6 (first taste of measuring), chapter 21 (correct before fast).
-**Serves blueprint:** section 9 (benchmark methodology), phase 13; used from phase 2 on.
+**Prerequisites:** chapter 6 (first taste of measuring), chapter 21 (correct before fast).
+**Blueprint coverage:** section 9 (benchmark methodology), phase 13; used from phase 2 on.
 
 A laptop is a noisy place to measure: it heats up, slows down, and runs other things. This chapter is how to get numbers you can trust and defend.
 
-## The protocol, in plain steps
+## Measurement protocol
 
 1. **Same machine state:** plugged in, performance power profile, nothing else running. Write down the settings and versions.
 2. **Cool down** between runs; log temperature and GPU clock during every run.
@@ -21,18 +21,18 @@ A laptop is a noisy place to measure: it heats up, slows down, and runs other th
 
 ![Why interleave A, B, B, A: the chip heats up and slows over time](diagrams/22-abba.drawio.svg)
 
-## Statistics, simply
+## Statistics
 
 - Report **median**, 5th and 95th percentile, and the count. Never just an average.
 - **CV** over 5%? Something disturbed the run. Rerun.
 - A speedup claim needs a **confidence interval** (computed by resampling your samples many times, called **bootstrap**). If the interval includes 1.0×, you say "no difference".
 - Keep outliers in the raw files. Remove them from summaries only by a written rule, and say how many.
 
-## Metrics you'll report
+## Reported metrics
 
 Kernel time, GFLOPS, GB/s, roofline fraction, arithmetic intensity, and for the model: **TTFT** (time to first token), prefill tokens/s, decode tokens/s, time between tokens (median and p95), peak memory, launches per token, compile time.
 
-## Baselines: what to compare against
+## Baselines
 
 - **PyTorch on the CPU:** the simple reference.
 - **llama.cpp:** a widely used, well-tuned engine, run on the same laptop with the same prompts, in its CPU and Vulkan builds. Its Q8_0 format uses groups of 32 weights; TileXe uses 128. **Say this next to every comparison.**
@@ -41,7 +41,7 @@ Kernel time, GFLOPS, GB/s, roofline fraction, arithmetic intensity, and for the 
 
 The goal isn't to win. It's to explain every gap with the roofline.
 
-## Things that can fool you
+## Sources of error
 
 | Trap | Defence |
 | --- | --- |
@@ -52,7 +52,7 @@ The goal isn't to win. It's to explain every gap with the roofline.
 | Different quantization in a baseline | state it beside the number; compare error too |
 | Only showing the good results | keep every raw file; list every config run, including losers |
 
-## Check yourself
+## Review questions
 
 - Why the median and not the mean?
 - Why interleave A, B, B, A instead of running all A then all B?

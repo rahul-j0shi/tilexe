@@ -1,11 +1,11 @@
-# Chapter 3: CPU, GPU and kernels
+# Chapter 3: GPU architecture and the execution model
 
-**You need:** chapters 1–2.
-**Serves blueprint:** section 2 (hardware), section 13 (GPU terms), phase 1 (setup part).
+**Prerequisites:** chapters 1–2.
+**Blueprint coverage:** section 2 (hardware), section 13 (GPU terms), phase 1 (setup part).
 
 Chapter 2 showed a matmul is millions of independent multiply-adds. Independent means they can all happen at the same time. That's what a GPU is for.
 
-## Your two chips
+## CPU and GPU on the target laptop
 
 | | CPU: i7-1355U | GPU: Iris Xe |
 | --- | --- | --- |
@@ -17,13 +17,13 @@ The GPU being "integrated" means it shares RAM with the CPU. Good: no copying. B
 
 ![A few clever workers versus many simple ones](diagrams/03-cpu-vs-gpu.drawio.svg)
 
-## What a kernel is
+## Kernels
 
 A **kernel** is a small function you write once, and the GPU runs it many times in parallel, each copy on different data.
 
 Example: add two vectors of 1 million numbers. The kernel is "I am worker number `i`; I compute `c[i] = a[i] + b[i]`." Launch it with 1 million workers. Done.
 
-## The worker hierarchy (OpenCL words)
+## Execution hierarchy
 
 GPUs organise workers in three levels. Learn these now; everything later uses them.
 
@@ -37,13 +37,13 @@ The whole launch is a grid of work-groups.
 
 Why lockstep matters: if half a sub-group takes an `if` branch and half doesn't, both halves wait for each other. Keep neighbouring work-items doing the same thing.
 
-## The other GPU: an NVIDIA T4
+## The comparison GPU: NVIDIA T4
 
 Iris Xe has no special matrix hardware. NVIDIA GPUs have **Tensor Cores**: circuits that multiply a small block of numbers (like 16×8 by 8×8) in one instruction. You'll rent a free T4 on Kaggle in chapter 20 to see what that buys. Your laptop has no NVIDIA GPU, so all Tensor Core work happens there.
 
 Iris Xe's closest thing is **DP4A**: one instruction that multiplies four pairs of int8 numbers and adds them up. Chapter 10 uses it.
 
-## Build: get the machine ready (phase 1, first half)
+## Build: environment setup (phase 1, part 1)
 
 Blueprint section 4 has the exact commands. In plain steps:
 
@@ -58,7 +58,7 @@ Blueprint section 4 has the exact commands. In plain steps:
 
 ![Phase 1, first half: get the machine ready](diagrams/03-phase1-setup.drawio.svg)
 
-## Check yourself
+## Review questions
 
 - What's the difference between a sub-group and a work-group?
 - Why does sharing RAM with the CPU help in one way and hurt in another?

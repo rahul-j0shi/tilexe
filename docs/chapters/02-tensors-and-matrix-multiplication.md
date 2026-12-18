@@ -1,11 +1,11 @@
-# Chapter 2: Numbers, tensors and matrix multiply
+# Chapter 2: Tensors and matrix multiplication
 
-**You need:** chapter 1.
-**Serves blueprint:** sections 2, 6 (model shapes), 9 (GFLOPS).
+**Prerequisites:** chapter 1.
+**Blueprint coverage:** sections 2, 6 (model shapes), 9 (GFLOPS).
 
 Chapter 1 said a model is a big pile of numbers and running it is mostly multiply-add. This chapter makes that concrete.
 
-## Tensors: numbers arranged in a grid
+## Tensors
 
 - One number: a **scalar**. `3.5`
 - A row of numbers: a **vector**. `[1, 2, 3]` has 3 elements.
@@ -14,7 +14,7 @@ Chapter 1 said a model is a big pile of numbers and running it is mostly multipl
 
 The **shape** says how big each dimension is. Qwen3-0.6B's Q projection weight is a matrix of shape `[2048, 1024]`: about 2 million numbers.
 
-## How a tensor sits in memory
+## Memory layout
 
 Memory is one long line of slots. A `[2, 3]` matrix is stored row by row (**row-major**):
 
@@ -22,7 +22,7 @@ Memory is one long line of slots. A `[2, 3]` matrix is stored row by row (**row-
 
 To find row `r`, column `c`: slot `r × 3 + c`. The `3` (how far you jump to get to the next row) is called the **stride**. This matters later: reading neighbouring slots is fast, jumping around is slow.
 
-## Matrix multiply (matmul): the one operation that matters
+## Matrix multiplication
 
 `C = A × B`, where A is `[M, K]` and B is `[K, N]`, gives C of shape `[M, N]`.
 
@@ -39,7 +39,7 @@ Every output is K multiply-adds. There are M × N outputs. So a matmul is **M ×
 
 ![Matmul: each output is one row of A times one column of B, added up](diagrams/02-matmul.drawio.svg)
 
-## FLOPs: counting the work
+## Counting work in FLOPs
 
 A **FLOP** is one floating-point operation: one multiply, or one add. A multiply-add is 2 FLOPs.
 
@@ -47,11 +47,11 @@ So a matmul costs **2 × M × N × K FLOPs**. For M = N = K = 1024 that's about 
 
 **GFLOPS** = billions of FLOPs per second. If that matmul takes 2 ms, you achieved about 1,070 GFLOPS. This is how you'll grade every matmul kernel.
 
-## GEMV: matmul with one row
+## Matrix-vector multiplication (GEMV)
 
 When M = 1, A is a single row (a vector) and the matmul becomes **matrix × vector**, called **GEMV**. In the model this happens when you generate one new word at a time. It looks like a tiny matmul, but chapter 6 shows it behaves completely differently.
 
-## Number formats (dtypes)
+## Data types
 
 Each number takes some bytes. The format is the **dtype**:
 
@@ -66,11 +66,11 @@ Smaller formats mean fewer bytes to move and store, at the cost of accuracy. Cha
 
 ![One number, four sizes: each box is one byte](diagrams/02-dtypes.drawio.svg)
 
-## Where this shows up in TileXe
+## Relevance to TileXe
 
 Almost every step of Qwen3 is a matmul: weights `[K, N]` times the current data `[M, K]`. The blueprint's section 6 lists every one, like "Gate projection 1024 → 3072", which means K = 1024, N = 3072.
 
-## Check yourself
+## Review questions
 
 - What's the shape of C if A is `[32, 1024]` and B is `[1024, 3072]`? How many FLOPs?
 - Why is a 1.7B-parameter model about 3.4 GB in fp16?

@@ -1,11 +1,11 @@
-# Chapter 15: Compiler passes, making generated code fast
+# Chapter 15: Optimization passes and code generation
 
-**You need:** chapters 10 (the ladder), 13 (fusion), 14 (IR, lowering).
-**Serves blueprint:** section 7 (pass pipeline, code generation and caching, scope limits), phase 7.
+**Prerequisites:** chapters 10 (the ladder), 13 (fusion), 14 (IR, lowering).
+**Blueprint coverage:** section 7 (pass pipeline, code generation and caching, scope limits), phase 7.
 
 Chapter 14's compiler is correct but slow, like matmul v0. A **pass** is one step that reads the IR and rewrites it into something better. Chain them, and the compiler climbs the same ladder you climbed by hand in chapter 10, automatically.
 
-## The passes, in order
+## Pass pipeline
 
 Each one is tied to a rung or idea you already know.
 
@@ -26,13 +26,13 @@ Each one is tied to a rung or idea you already know.
 
 ![The pass pipeline climbs the ladder you climbed by hand](diagrams/15-pass-pipeline.drawio.svg)
 
-## A switch for every pass
+## Pass switches and ablation
 
 Each pass can be turned off (`TILEXE_DISABLE_PASSES=fuse,slm`). Turning one off and measuring the slowdown is called an **ablation**. It tells you, in numbers, what each idea is worth, and becomes one of your best charts.
 
 ![Ablation: switch off one pass, measure what it was worth](diagrams/15-ablation.drawio.svg)
 
-## Testing passes
+## Pass testing
 
 - **Golden files:** save the matmul IR before and after each pass. If a pass changes its output unexpectedly, the test fails.
 - **Same answer:** the kernel's output must be identical (within tolerance) with each pass on or off.
@@ -47,7 +47,7 @@ Each pass can be turned off (`TILEXE_DISABLE_PASSES=fuse,slm`). Turning one off 
 
 ![Compile once, then load from disk](diagrams/15-kernel-cache.drawio.svg)
 
-## Stay small on purpose
+## Scope control
 
 The biggest risk to this project is the compiler growing forever. The blueprint's limits: one device, fixed tile shapes, only the ops Qwen3 needs. Get the **vertical slice** (matmul, softmax, RMSNorm) fully working first. Any kernel the compiler can't produce yet stays hand-written in the engine, and the report says so.
 
@@ -60,7 +60,7 @@ Implement the passes in order, with switches and golden-file tests, starting fro
 
 ![Phase 7 gates: generated matmul against your best hand-written one](diagrams/15-phase7-gates.drawio.svg)
 
-## Check yourself
+## Review questions
 
 - Which pass corresponds to matmul rung v1? Which to v3?
 - What does an ablation tell you that a single benchmark can't?

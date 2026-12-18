@@ -1,11 +1,11 @@
-# Chapter 17: Loading Qwen3
+# Chapter 17: Model loading and weight conversion
 
-**You need:** chapters 9 (quantization), 11 (tokens, embedding, LM head), 12 (layer pieces).
-**Serves blueprint:** section 2 (memory and disk budgets), section 8 (loading pipeline, the `.tilexe` file, tokenizer), phase 9.
+**Prerequisites:** chapters 9 (quantization), 11 (tokens, embedding, LM head), 12 (layer pieces).
+**Blueprint coverage:** section 2 (memory and disk budgets), section 8 (loading pipeline, the `.tilexe` file, tokenizer), phase 9.
 
 You have kernels and a compiler. Now you need the model's actual weights, in a form those kernels can read fast. (This phase needs only phase 1, so you can do it earlier for a change of pace.)
 
-## Where the model comes from
+## Model source and files
 
 **Hugging Face Hub** is a website that hosts models. Qwen3 is published there as a few files:
 
@@ -15,7 +15,7 @@ You have kernels and a compiler. Now you need the model's actual weights, in a f
 
 `snapshot_download` fetches only the files you list.
 
-## The memory problem
+## Memory budget
 
 Your laptop has 16 GB of RAM, shared with the GPU and the desktop. The 1.7B model is 3.4 GB in bf16. The rule: **never hold two full copies**. So:
 
@@ -24,7 +24,7 @@ Your laptop has 16 GB of RAM, shared with the GPU and the desktop. The 1.7B mode
 
 Keep peak memory under ~6 GB. Close the browser for the 1.7B runs.
 
-## Converting each tensor
+## Tensor conversion
 
 For each weight, by name (e.g. `model.layers.0.mlp.gate_proj.weight`):
 
@@ -38,7 +38,7 @@ Then **verify**: re-read every tensor, dequantize, compare with the original. Wr
 
 ![Loading Qwen3: one tensor at a time, never two full copies](diagrams/17-loading-pipeline.drawio.svg)
 
-## The `.tilexe` file
+## The .tilexe file format
 
 Your own file format, written once and loaded fast every time after:
 
@@ -60,7 +60,7 @@ Download, read config (check it's `Qwen3ForCausalLM`), convert one tensor at a t
 **Done when (phase 9 gate):** packed 0.6B and 1.7B files, peak memory within budget, error report written.
 **Gate G5:** 1.7B int8 loads under 6 GB. If not, make 0.6B the main model and try int4 for 1.7B.
 
-## Check yourself
+## Review questions
 
 - Why does memory mapping help you stay under the RAM budget?
 - Why align each tensor to 4,096 bytes?
