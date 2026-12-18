@@ -16,8 +16,8 @@ Every chapter starts with its prerequisites and ends with two review questions. 
 
 1. [Project overview](01-project-overview.md): what TileXe is and what counts as success.
 2. [Tensors and matrix multiplication](02-tensors-and-matrix-multiplication.md): the maths the model runs.
-3. [GPU architecture and the execution model](03-gpu-execution-model.md): how a GPU splits work. **Build phase 1, part 1:** set up the laptop.
-4. [OpenCL programming](04-opencl-programming.md): your first kernel. **Build phase 1, part 2:** probe the GPU (gate G1).
+3. [GPU architecture and the execution model](03-gpu-execution-model.md): how a GPU splits work. **Build phase 1, part 1:** set up the laptop (gate G1).
+4. [OpenCL programming](04-opencl-programming.md): your first kernel. **Build phase 1, part 2:** probe the GPU.
 5. [The memory hierarchy and bandwidth](05-memory-hierarchy-and-bandwidth.md): why fetching numbers is often the real limit.
 6. [Hardware characterization and the roofline model](06-roofline-model.md): measure your chip's ceilings. **Build phase 2** (gate G2).
 

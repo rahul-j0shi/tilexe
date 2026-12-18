@@ -60,14 +60,9 @@ The NVIDIA part is a **reference**: Triton is a well-known tile compiler that ca
 
 What it is **not** trying to do: beat professional tools like llama.cpp, train models, or run big models. The goal is to **understand** why things are as fast as they are.
 
-## How the chapters are organized
+## What comes next
 
-- **Part 1, Foundations (chapters 2–6):** numbers, GPUs, memory and measurement.
-- **Part 2, Tile programming and kernel optimization (7–10):** tiles, Triton, precision and fast matmul by hand.
-- **Part 3, The transformer workload (11–13):** how a language model works and the kernels it needs.
-- **Part 4, The compiler (14–16):** DSL, IR, passes and autotuning.
-- **Part 5, The inference engine (17–19):** loading Qwen3 and running it on your kernels.
-- **Part 6, Evaluation and release (20–23):** Tensor Cores, verification, benchmarking and the final report.
+The [roadmap](00-roadmap.md) lists all 23 chapters in reading order and marks where each phase gets built.
 
 ## Review questions
 

@@ -19,7 +19,7 @@ The GPU being "integrated" means it shares RAM with the CPU. Good: no copying. B
 
 ## Kernels
 
-A **kernel** is a small function you write once, and the GPU runs it many times in parallel, each copy on different data.
+As chapter 1 said, a **kernel** is a small function you write once, and the GPU runs it many times in parallel, each copy on different data.
 
 Example: add two vectors of 1 million numbers. The kernel is "I am worker number `i`; I compute `c[i] = a[i] + b[i]`." Launch it with 1 million workers. Done.
 

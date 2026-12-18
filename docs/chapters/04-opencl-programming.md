@@ -18,14 +18,14 @@ The host's job: prepare data, send the kernel, say "go", wait, read the result.
 
 OpenCL is a standard way to talk to GPUs from many vendors. You'll use it from Python through **pyopencl**.
 
-| Piece | What it is | Picture |
-| --- | --- | --- |
-| Device | The GPU you picked | the kitchen |
-| Context | Your session with that device | your booking at the kitchen |
-| Buffer | A block of memory the kernel can read or write | a tray of ingredients |
-| Program | Kernel source code, compiled by the driver | the recipe, translated for this kitchen |
-| Command queue | The line of jobs you've sent | order tickets on a rail |
-| Event | A receipt for one job, with start and end times | the timestamp on each ticket |
+| Piece | What it is |
+| --- | --- |
+| Device | The GPU you picked |
+| Context | Your session with that device |
+| Buffer | A block of memory the kernel can read or write |
+| Program | Kernel source code, compiled by the driver |
+| Command queue | The line of jobs you've sent, run in order |
+| Event | A receipt for one job, with its start and end times |
 
 Kernels are written in **OpenCL C**, a small C dialect. The driver compiles it **while your program runs**, the first time you use it. Compiling at the last moment is called **JIT** (just-in-time). This is why TileXe can generate code and run it straight away.
 

@@ -12,7 +12,7 @@ Chapter 1 said a model is a big pile of numbers and running it is mostly multipl
 - A table: a **matrix**. 2 rows × 3 columns is written as shape `[2, 3]`.
 - Any number of dimensions: a **tensor**. "Tensor" is just the general word.
 
-The **shape** says how big each dimension is. Qwen3-0.6B's Q projection weight is a matrix of shape `[2048, 1024]`: about 2 million numbers.
+The **shape** says how big each dimension is. In Qwen3-0.6B, the Q projection weight (chapter 12) turns 1,024 inputs into 2,048 outputs, so it is a matrix of 1,024 × 2,048: about 2 million numbers.
 
 ## Memory layout
 

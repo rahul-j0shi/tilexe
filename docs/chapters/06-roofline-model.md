@@ -30,12 +30,6 @@ Plot achievable GFLOPS (up) against arithmetic intensity (across), both on log s
 
 Generating words (GEMV, ~1–2 FLOP/byte) is far left: bandwidth-bound, so grade it in **GB/s**. Reading the prompt (matmul, M = 512) is right: compute-bound, so grade it in **GFLOPS**. Every kernel you write gets a dot on this chart, and its distance below the roof tells you how much is left to gain.
 
-## Additional measurements
-
-- **Launch overhead:** the fixed cost of starting any kernel. Time 1,000 empty ones. One generated word needs ~480 launches, so this adds up.
-- **SLM bandwidth:** how fast the shared table is.
-- **Sustained behaviour:** a 15-watt laptop chip heats up and slows down. Run 5 minutes and log clock and temperature.
-
 ## Measurement basics
 
 One run proves nothing. For every measurement:
@@ -51,9 +45,9 @@ Chapter 22 goes deeper.
 
 1. **Bandwidth:** STREAM-style kernels (copy, scale, add, triad) on buffers from 1 MB to 512 MB. Compare with NumPy copies on the CPU.
 2. **Peak compute:** kernels that do long chains of multiply-adds with many independent running totals (so they don't wait on each other), for fp32, fp16 and int32, plus an int8 dot-product loop with `dot_acc_sat` if the extension is present.
-3. **Launch overhead:** 1,000 empty kernels.
-4. **SLM bandwidth:** a kernel that only reads and writes `__local`.
-5. **Sustained run:** 5 minutes with `intel_gpu_top`; decide your warm-up length and power settings from it.
+3. **Launch overhead:** the fixed cost of starting any kernel. Time 1,000 empty ones. One generated token needs ~480 launches, so this adds up.
+4. **SLM bandwidth:** how fast the shared table is. Use a kernel that only reads and writes `__local`.
+5. **Sustained run:** a 15-watt laptop chip heats up and slows down. Run for 5 minutes with `intel_gpu_top` logging clock and temperature, and decide your warm-up length and power settings from it.
 6. Write `bench/roofline.py` that draws the chart from your measured ceilings.
 
 **Done when (phase 2 gate):** ceilings recorded for fp32, fp16 and int8.
