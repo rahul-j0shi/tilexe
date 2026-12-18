@@ -45,7 +45,7 @@ Your own file format, written once and loaded fast every time after:
 - a **JSON header**: where it came from, the config, quantization mode, group size, and a table of every tensor (name, shape, dtype, offset, size),
 - the **tensor data**, each starting on a 4,096-byte boundary, so the file can be memory-mapped and handed straight to the GPU without copying.
 
-Weights stay row-major `[N][K]` with K contiguous: GEMV reads rows in order, and matmul reads K-slices with block reads (chapter 10).
+Weights are stored as Hugging Face ships them: one row per output (N rows of K numbers each), with each row's K numbers side by side. That is chapter 2's `[K, N]` matrix turned on its side. GEMV then reads each row in order, and matmul reads K-slices with block reads (chapter 10).
 
 ![The .tilexe file: a JSON header, then each tensor on a 4,096-byte boundary](diagrams/17-tilexe-file.drawio.svg)
 

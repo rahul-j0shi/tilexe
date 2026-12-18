@@ -15,7 +15,7 @@ Sampling options: greedy (tests), and temperature, top-k, top-p (chat). Stream e
 
 At decode, each token needs hundreds of tiny kernel launches. Python and the driver add a little time to each. Four fixes:
 
-1. **Fuse the graph** (chapter 13's table): join Q, K and V into one matmul, gate and up into one, and fold SiLU, multiply and residual adds into the matmul's final step. Count launches per token before and after; report the **time saved**, not only the count.
+1. **Fuse the graph** using chapter 13's fusion plan. Count launches per token before and after, and report the **time saved**, not only the count.
 2. **Pre-bind kernel arguments** so each launch does less work.
 3. **Reuse buffers** instead of allocating new ones.
 4. **Don't wait after each kernel.** Queue them all, and wait once per token (`finish`).

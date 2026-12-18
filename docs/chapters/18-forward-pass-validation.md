@@ -34,7 +34,7 @@ If a diff gets worse after a swap, you know exactly which kernel caused it.
 
 ## Build: phase 10
 
-PyTorch reference → hooks → swap kernels one by one with the layer diff → 0.6B one layer, all layers, then 1.7B. Separate prefill and decode paths. KV cache as above.
+Follow the four validation steps at the top of this chapter. Keep prefill and decode as separate paths, and lay out the KV cache as shown above.
 
 **Done when (phase 10 gate):** logits match, and greedy output matches Hugging Face for 32 tokens.
 **Gate G6:** if hidden states don't match, fix correctness first. No speed numbers until this passes.
