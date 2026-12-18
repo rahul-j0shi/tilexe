@@ -5,10 +5,6 @@
 
 Chapter 12 listed every piece of a layer. Matmul and GEMV are done (chapter 10). Everything else is small and **memory-bound**: little maths per byte. So the goal for each is high **GB/s**, and later, fusing them into neighbours so their data never makes a round trip to memory.
 
-## Completing phase 3
-
-Now that you know what they compute, write the remaining Triton references from chapter 8: softmax, RMSNorm, RoPE, decode attention and SwiGLU. They become the answer key for the OpenCL versions below.
-
 ## Kernel catalog and work-group mapping
 
 | Kernel | Computes | How to split the work |
@@ -49,9 +45,15 @@ About 17 launches per layer become about 8. Per token: ~480 → ~230. You'll do 
 
 Blueprint section 6 has a template for `docs/kernel_specs.md`. Before coding each kernel, write down: its inputs and shapes, which memory space each tile lives in, the tunable sizes, the edge cases (size 1, non-multiple sizes, full context), the PyTorch reference and its tolerance, and whether it's graded in GFLOPS or GB/s. Ten minutes of writing saves an hour of debugging.
 
+## Build: finish phase 3
+
+Write the five remaining Triton references from chapter 8: softmax, RMSNorm, RoPE, decode attention and SwiGLU. They become the answer key for the OpenCL versions in phase 5.
+
+**Done when (phase 3 gate):** all eight Triton kernels pass their tests in the interpreter.
+
 ## Build: phase 5
 
-1. Write each kernel above in OpenCL.
+1. Write each kernel in the catalog above in OpenCL.
 2. Test each against PyTorch (attention at context lengths 1, 2, 127, 128, 129 and 2,048; softmax and RMSNorm with large values ±1,000).
 3. Benchmark each and report GB/s against your bandwidth ceiling.
 

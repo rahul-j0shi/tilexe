@@ -41,7 +41,7 @@ In Qwen3 the LM head reuses the embedding table (they're **tied**). It's huge: 3
 - **Greedy:** pick the highest score. Same input always gives the same output, which is what tests need.
 - **Temperature, top-k, top-p:** add controlled randomness for a more natural chat.
 
-Add the chosen token to the text and go back to step 2.
+Add the chosen token to the text, and run the model again to get the one after it.
 
 ![From your text to the next token](diagrams/11-model-pipeline.drawio.svg)
 
