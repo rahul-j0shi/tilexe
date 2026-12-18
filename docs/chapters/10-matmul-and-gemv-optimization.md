@@ -57,7 +57,7 @@ Square sizes 256 to 2048, **and** the model's real shapes (from blueprint sectio
 4. Benchmark on all shapes; plot GFLOPS (matmul) and GB/s (GEMV); place every variant on the roofline.
 
 **Done when (phase 4 gate):** best matmul ≥ 50% of your measured fp32 peak.
-**Gate G3:** at least 30% of peak before you start the compiler. If not, check sub-group size, bank conflicts and register pressure one at a time. A compiler aimed at a kernel you don't understand has nothing to match.
+**Gate G3 (the minimum):** at least 30% of peak before you start the compiler. If not, check sub-group size, bank conflicts and register pressure one at a time. A compiler aimed at a kernel you don't understand has nothing to match.
 
 ## Review questions
 

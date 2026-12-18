@@ -12,15 +12,15 @@ Each one is tied to a rung or idea you already know.
 | # | Pass | What it does | You did this by hand in |
 | --- | --- | --- | --- |
 | 1 | Verify | check shapes, dtypes, memory spaces | ch. 14 |
-| 2 | Infer shapes | work out every tile's shape through broadcasts and reductions | |
-| 3 | Fold and clean | compute constants now (`64*2` → `128`), remove repeated and unused work | |
+| 2 | Infer shapes | work out every tile's shape through broadcasts and reductions | new |
+| 3 | Fold and clean | compute constants now (`64*2` → `128`), remove repeated and unused work | new |
 | 4 | Fuse | merge elementwise steps into the end of `tile_dot` or `tile_reduce`; merge dequantization into `tile_load` | ch. 13, matmul v6 |
 | 5 | Assign layout | decide the work-group shape, sub-group size and per-work-item register block for each tile | v2, v3 |
 | 6 | Place memory | choose which tiles go through SLM; insert barriers; pad to avoid bank conflicts | v1 |
 | 7 | Map sub-groups | use block reads and shuffles for aligned loads | v3 |
 | 8 | Unroll and vectorize | unroll inner loops; use `float4`/`half8` loads | v4 |
 | 9 | Select instructions | FMA for floats; `dot_acc_sat` (DP4A) for int8 | v7 |
-| 10 | Emit OpenCL C | print the final source, the same way every time | |
+| 10 | Emit OpenCL C | print the final source, the same way every time | every rung |
 
 **Layout** is the key new word: the rule that says which work-item holds which elements of a tile. Picking it well is most of what makes a tile compiler good. Triton has the same step, and you'll see its version in chapter 20.
 
@@ -56,7 +56,7 @@ The biggest risk to this project is the compiler growing forever. The blueprint'
 Implement the passes in order, with switches and golden-file tests, starting from matmul.
 
 **Done when (phase 7 gate):** generated matmul ≥ 80% of your best hand-written one.
-**Gate G4:** at least 60%. If not, freeze the compiler as a prototype, use hand-written kernels in the engine, and report the measured gap.
+**Gate G4 (the minimum):** at least 60%. If not, freeze the compiler as a prototype, use hand-written kernels in the engine, and report the measured gap.
 
 ![Phase 7 gates: generated matmul against your best hand-written one](diagrams/15-phase7-gates.drawio.svg)
 
