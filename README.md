@@ -30,7 +30,7 @@ Thirteen phases, coloured by track, with each phase's exit gate and what it wait
 
 ## Learning path
 
-New to GPUs, kernels or compilers? The blueprint is retold from first principles as 23 short chapters with diagrams, in the order you'll need them, each ending with the phase it prepares you to build. Start at the [roadmap](docs/chapters/00-roadmap.md).
+New to GPUs, kernels or compilers? Start with the [roadmap](docs/chapters/00-roadmap.md). It retells the blueprint from first principles as 23 short chapters with diagrams, in reading order, and marks where each of the 13 phases gets built, from setting up the laptop to the final report.
 
 ## Status
 

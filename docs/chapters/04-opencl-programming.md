@@ -60,13 +60,6 @@ Never trust a GPU result you haven't checked. Compute the same thing with NumPy 
 
 Intel also offers SYCL and Level Zero. The blueprint picks OpenCL because the runtime is a small package, it exposes everything you need (sub-groups, shared local memory, Intel's fast block reads), and the alternatives either need a multi-gigabyte toolkit or rely on matrix hardware Iris Xe doesn't have.
 
-## Engineering practices
-
-- **One repo**, laid out as in blueprint section 4. Create only the folders you need as you go.
-- **Commit after each working step**, and tag the end of each phase (`phase-1-done`).
-- **Seeded random inputs**, so a run gives the same numbers every time.
-- **Write down surprises** in `docs/lessons.md` after each phase. It becomes your write-up later.
-
 ## Build: device probe (phase 1, part 2)
 
 1. Write `bench/probe.py`: use pyopencl to read the device name, compute units, clock, global and local memory, max work-group size, sub-group sizes and extensions. Add CPU model, RAM size and type, kernel and driver versions.
