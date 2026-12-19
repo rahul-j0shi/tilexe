@@ -9,7 +9,7 @@ You are building a program that **writes fast code for your laptop's graphics ch
 
 That's TileXe. Everything else in the blueprint is either a piece of that program, or a way to check it works and measure how fast it is.
 
-You need a laptop with an Intel Iris Xe GPU running Ubuntu, and basic Python. The [README](../../README.md#what-you-need) has the details.
+You need a laptop with an Intel Iris Xe GPU running Ubuntu, and basic Python. The [README](../../README.md#hardware-it-targets) has the details.
 
 ## What a language model computes
 
