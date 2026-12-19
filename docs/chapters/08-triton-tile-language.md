@@ -39,7 +39,21 @@ def add(a_ptr, b_ptr, c_ptr, n, BLOCK: tl.constexpr):
     tl.store(c_ptr + offs, a + b, mask=mask)
 ```
 
+`a_ptr` is where array `a` starts in memory, so `a_ptr + offs` is a whole tile of addresses at once, and `tl.load` fetches all of them.
+
 Compare with chapter 4's OpenCL version: there's no "which work-item am I". You only say what one block does. Triton decides how the work-items inside split it.
+
+Launching it from Python, with PyTorch tensors as the arrays:
+
+```python
+import torch, triton
+n = 10_000
+a, b = torch.rand(n), torch.rand(n)
+c = torch.empty(n)
+grid = (triton.cdiv(n, 1024),)             # how many programs: 10,000 / 1024, rounded up = 10
+add[grid](a, b, c, n, BLOCK=1024)
+assert torch.allclose(c, a + b)
+```
 
 The **launch grid** is the number of program instances: for n = 10,000 and BLOCK = 1024, the grid is 10 (the last one is partly masked).
 
@@ -47,7 +61,7 @@ The **launch grid** is the number of program instances: for n = 10,000 and BLOCK
 
 ## The Triton interpreter
 
-Set `TRITON_INTERPRET=1` and Triton runs the kernel in plain Python on the CPU. It's slow, so keep test shapes small, but it lets you check correctness with no GPU at all.
+Set the environment variable `TRITON_INTERPRET=1` (for example `TRITON_INTERPRET=1 python test_add.py`) and Triton runs the kernel in plain Python on the CPU. It's slow, so keep test shapes small, but it lets you check correctness with no GPU at all.
 
 ## Kernel testing
 

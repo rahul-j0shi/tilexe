@@ -29,6 +29,19 @@ Now each number loaded from global memory is used **64 times** instead of once. 
 
 The three tile sizes have standard names: **BM × BN** is the output tile, **BK** is the step along K.
 
+The same loop as pseudocode, for the work-group that owns output tile (`tile_row`, `tile_col`):
+
+```text
+acc = BM × BN zeros                        # the running totals, one per output
+for k0 in 0, BK, 2·BK, ... up to K:
+    copy A[tile_row·BM .. +BM, k0 .. k0+BK] into SLM     # a BM × BK tile
+    copy B[k0 .. k0+BK, tile_col·BN .. +BN] into SLM     # a BK × BN tile
+    barrier
+    acc += (A tile) × (B tile)             # a small matmul, read from SLM
+    barrier
+write acc to C[tile_row·BM .. +BM, tile_col·BN .. +BN]
+```
+
 ![Tiled matmul: one work-group's loop along K](diagrams/07-tiled-matmul-loop.drawio.svg)
 
 ## Program instances
@@ -45,9 +58,13 @@ If the matrix is 1000 wide and tiles are 64 wide, the last tile hangs off the ed
 
 ## Tile reductions
 
-Some work isn't a matmul, it's "combine a whole row into one number", like a sum or a maximum. That's a **reduction**. On a tile, each work-item sums its own part, then they combine partial sums (inside the sub-group first, which is cheap, then across sub-groups via SLM).
+Some work isn't a matmul, it's "combine a whole row into one number", like a sum or a maximum. That's a **reduction**. On a tile, each work-item sums its own part, then they combine partial sums: inside the sub-group first, which is cheap, then across sub-groups via SLM.
+
+![A row reduction in two steps: inside each sub-group, then across sub-groups](diagrams/07-reduction.drawio.svg)
 
 ## Further tile techniques
+
+Two more ideas you'll use later:
 
 - **Epilogue fusion:** after a matmul tile is finished, do the next small step (add, scale, activation) right there, before writing it out, instead of writing and re-reading it.
 - **Software pipelining:** while computing on this tile, start fetching the next one, so the GPU isn't idle waiting.

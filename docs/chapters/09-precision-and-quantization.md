@@ -23,7 +23,7 @@ Multiplying in fp16 and accumulating in fp32 costs nothing in bandwidth, because
 
 ## Integer quantization
 
-**Quantization** means storing each weight as a small integer plus a shared **scale**. TileXe uses **int8, symmetric, per group of 128**:
+**Quantization** means storing each weight as a small integer plus a shared **scale**. TileXe uses **int8, symmetric, per group of 128**. "Symmetric" means zero stays zero and the integers run evenly from −127 to 127, so one scale per group is all you store:
 
 1. Take 128 neighbouring weights (a **group**).
 2. Find the biggest absolute value, divide by 127: that's the scale `s`.

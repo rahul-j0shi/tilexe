@@ -18,6 +18,23 @@ This is where you learn GPU optimisation for real. You'll write matmul seven tim
 | v6 | **int8 weights**, dequantized in registers | 9 |
 | v7 | *(stretch)* int8 × int8 with `dot_acc_sat` (**DP4A**) | 3, 9 |
 
+Rung v0 is chapter 2's definition written as an OpenCL kernel. Launch it with a global size of (N, M), so each work-item gets one (column, row) of C:
+
+```c
+__kernel void matmul_v0(__global const float* A, __global const float* B,
+                        __global float* C, int M, int N, int K) {
+    int col = get_global_id(0);
+    int row = get_global_id(1);
+    if (row >= M || col >= N) return;          // the grid may be rounded up
+    float acc = 0.0f;
+    for (int k = 0; k < K; k++)
+        acc += A[row * K + k] * B[k * N + col];  // row-major indexing, chapter 2
+    C[row * N + col] = acc;
+}
+```
+
+Each later rung starts from the one before and changes one thing.
+
 Rules for climbing:
 
 - Change one thing per rung, so you know what helped.
@@ -51,7 +68,7 @@ Square sizes 256 to 2048, **and** the model's real shapes (from blueprint sectio
 
 ## Build: phase 4
 
-1. Write v0 to v6 (v7 if time allows) as `.cl` files with Python drivers in `opencl_handwritten/`.
+1. Write v0 to v6 (v7 if time allows) as `.cl` files in `opencl_handwritten/`, each with a small Python driver: a script like chapter 4's host program that builds the kernel, runs it and checks the answer.
 2. Write the four GEMV variants.
 3. Test each against PyTorch fp32 (aligned, non-aligned, size 1).
 4. Benchmark on all shapes; plot GFLOPS (matmul) and GB/s (GEMV); place every variant on the roofline.
