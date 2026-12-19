@@ -1,6 +1,6 @@
 # TileXe roadmap: from zero to a finished project
 
-This is the path through the TileXe blueprint (`docs/tilexe_blueprint.md`), one step at a time. Chapter 1 assumes no background. By chapter 22 you have built and measured everything the blueprint describes.
+This is the path through the TileXe blueprint (`docs/tilexe_blueprint.md`), one step at a time. Chapter 1 assumes no background. By chapter 22 you have built and measured everything the blueprint describes, and released it as an open-source tool that anyone with a similar laptop can install.
 
 ## How to use it
 
@@ -50,7 +50,7 @@ Every chapter starts with its prerequisites and ends with two review questions. 
 19. [Autotuning](19-autotuning.md): let the computer pick the best settings. **Build phase 11 (optional).** Skip it if you like; the engine already works without it.
 20. [Verification and testing](20-verification-and-testing.md): every correctness check in one place.
 21. [Benchmark methodology](21-benchmark-methodology.md): how to get numbers you can trust.
-22. [Final evaluation and release](22-final-evaluation-and-release.md): the final run and report. **Build phase 12.** The project is done.
+22. [Final evaluation and release](22-final-evaluation-and-release.md): the final run, the report and the release. **Build phase 12.** The project is done.
 
 ## Phases you can do early
 

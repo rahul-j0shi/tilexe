@@ -32,6 +32,7 @@ Idea: prefill on the GPU (it's good at that), decode on the CPU. But on your lap
 
 ```bash
 python -m tilexe.engine.chat --model Qwen/Qwen3-0.6B --dtype int8
+tilexe chat          # the same, through the tilexe command
 ```
 
 and in Python, `engine.generate(messages, ...)`, which also reports stats: time to first token, prefill and decode tokens/s, peak memory, launches per token.

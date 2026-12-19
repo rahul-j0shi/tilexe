@@ -73,7 +73,7 @@ Load the tokenizer with `AutoTokenizer`. A chat model expects a specific text la
 
 ## Build: phase 8
 
-Download, read config (check it's `Qwen3ForCausalLM`), convert one tensor at a time, write the `.tilexe` file, verify, write the error report, and set up the tokenizer.
+Download, read config (check it's `Qwen3ForCausalLM`), convert one tensor at a time, write the `.tilexe` file, verify, write the error report, and set up the tokenizer. Expose it as `tilexe convert Qwen/Qwen3-0.6B --dtype int8`, so other people convert the model on their own machine; never share the converted file.
 
 **Done when (phase 8 gate):** packed 0.6B file, peak memory within budget, error report written.
 

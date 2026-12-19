@@ -99,6 +99,7 @@ Intel also offers SYCL and Level Zero. The blueprint picks OpenCL because the ru
 2. Run the vector-add kernel above with profiling on. Compare against NumPy. Print the kernel time from the event.
 3. Check Triton's interpreter works on the laptop: `TRITON_INTERPRET=1` with a tiny vector add (you'll learn Triton in chapter 8; for now just confirm it runs).
 4. Save everything to `results/<run>/system_info.json`.
+5. Start `tilexe/cli.py` with a `doctor` command that runs this probe and prints how to fix anything missing (no GPU found, not in the `render` group, an extension missing). Later phases add `bench`, `compile`, `convert` and `chat` to the same command.
 
 **Done when (phase 1 gate):** device listed, vector add correct, profiling events give a time.
 

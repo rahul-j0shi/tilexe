@@ -9,6 +9,8 @@ You are building a program that **writes fast code for your laptop's graphics ch
 
 That's TileXe. Everything else in the blueprint is either a piece of that program, or a way to check it works and measure how fast it is.
 
+TileXe is open source, and it's built for people like you: an ordinary Iris Xe laptop and a wish to learn how this works, for fun or for your profile. When you finish, other people with a similar laptop can install what you built and use it.
+
 You need a laptop with an Intel Iris Xe GPU running Ubuntu, and basic Python. The [README](../../README.md#hardware-it-targets) has the details.
 
 ## What a language model computes
@@ -46,6 +48,8 @@ The easy Python description is written in terms of **tiles**: small rectangular 
 2. **A compiler:** Python in, GPU code (OpenCL C) out.
 3. **An inference engine:** loads Qwen3 and chats with you using TileXe's kernels. ("Inference" just means running a trained model, as opposed to training it.)
 4. **A benchmark suite:** careful, repeatable speed and accuracy measurements.
+
+All four come together as one command, `tilexe`: `tilexe doctor` checks a laptop, `tilexe convert` prepares the model, `tilexe chat` talks to it, and `tilexe bench` measures the machine. You add each part as you build it.
 
 ## System overview
 

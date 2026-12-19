@@ -3,7 +3,7 @@
 **Prerequisites:** everything before.
 **Blueprint coverage:** sections 11 (risks and gates), 12 (deliverables), phase 12.
 
-You've built every part. This chapter turns it into a finished, reproducible project that someone else can check.
+You've built every part. This chapter turns it into a finished, reproducible project that someone else can check, and an open-source tool that someone else with a similar laptop can install and use.
 
 ## Key figures
 
@@ -41,16 +41,30 @@ The likeliest surprise: **decode on Iris Xe may be no faster than the CPU.** Tha
 1. On a clean boot, plugged in, fixed power profile: `make bench-hw bench-kernels bench-model eval`. Each `make` target is a short name for one step, set up in the repo's `Makefile` (the target list is in blueprint section 4).
 2. Run the baselines from chapter 21 on the same prompts.
 3. `make report` builds `report.md` and every chart from the raw files.
-4. Write the README, record a short terminal demo of the chat, and finish `docs/lessons.md`.
-5. Tag `v1.0` and archive the results.
+4. Package it: `pip install -e .` gives the `tilexe` command; write `docs/install.md` (every step from a fresh Ubuntu 24.04) and `docs/troubleshooting.md`; choose a license and add `CONTRIBUTING.md`.
+5. Run the **clean-account install test**: make a new user account on the laptop (or borrow a second Iris Xe laptop), follow `docs/install.md` word for word, then run `tilexe doctor`, `tilexe convert`, `tilexe chat` and `tilexe bench --quick`. Every step that needed something not written down is a fix to the docs.
+6. Write the README, record a short terminal demo of the chat, and finish `docs/lessons.md`.
+7. Tag `v1.0` and archive the results.
 
-**Done when (phase 12 gate):** every claim traces back to a result file.
+**Done when (phase 12 gate):** every claim traces back to a result file, and the clean-account install test passes.
+
+## The release: what other people get
+
+| Command | What it does |
+| --- | --- |
+| `tilexe doctor` | checks the laptop and says how to fix what's missing |
+| `tilexe convert` | downloads Qwen3-0.6B and converts it on their machine |
+| `tilexe chat` | chats on their Iris Xe |
+| `tilexe bench --quick` | measures their laptop in a few minutes |
+| `tilexe compile` | shows a kernel going through the compiler |
+
+Supported: Intel Iris Xe laptops on Ubuntu 24.04 with 16 GB of RAM, tested on yours. Not supported: Windows, macOS, discrete or NVIDIA GPUs. People can add their `tilexe bench --quick` results to `results/community/` by pull request, so the README can show how different laptops compare. Anyone who wants to learn rather than just use it follows these chapters, with your `phase-N-done` tags as checkpoints.
 
 ## Definition of done
 
 - Every phase gate passed (phase 11 only if you did it).
 - Success criteria 1–7 (blueprint section 1) each marked met, or not met with the measured reason.
-- `make env test bench-smoke` passes on a fresh clone.
+- The clean-account install test passes, and `make env test bench-smoke` passes on a fresh clone.
 - The report builds from the archived results, and the README is complete.
 
 ![Definition of done](diagrams/22-definition-of-done.drawio.svg)
@@ -73,8 +87,6 @@ When you can answer these without notes, you've learned what the project set out
 3. int4 weights
 4. rearranging weights into tile order
 5. sampling on the GPU
-6. a second backend (e.g. Vulkan), to show the IR isn't tied to OpenCL
-7. building triton-cpu to compare with your CPU baseline
 
 ## Review questions
 
