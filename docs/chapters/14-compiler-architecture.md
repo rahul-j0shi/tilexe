@@ -51,11 +51,15 @@ The IR uses **SSA** form: each value is assigned once and never changed. `acc = 
 ## Verifier and printer
 
 - The **verifier** checks the IR makes sense: shapes line up for `tile_dot`, dtypes match, constants are constant.
-- The **printer** writes the IR as readable text. You'll compare this text to saved "golden" files in tests, so any change in what the compiler produces shows up immediately.
+- The **printer** writes the IR as readable text. You'll compare this text to saved **golden files** in tests: a golden file is a copy of the output you checked by hand and decided is right. Any change in what the compiler produces then shows up immediately as a test failure.
 
 ## Lowering to OpenCL C
 
 **Lowering** means translating a high-level op into lower-level ones. The first version should be the simplest that works: **naive lowering**, one work-item per output element, like matmul v0. Slow but correct. Speed comes in chapter 15.
+
+Here is vector add at all three levels. The IR format is yours to design; this is one reasonable way to print it.
+
+![One kernel at three levels: DSL, tile IR, naive OpenCL C (vector add, BLOCK = 1024)](diagrams/14-lowering-example.drawio.svg)
 
 ## The runtime
 
