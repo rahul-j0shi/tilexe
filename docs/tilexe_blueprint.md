@@ -6,6 +6,8 @@ Dec 16, 2026 @Rahul
 
 TileXe is a tile-level kernel compiler for Intel Iris Xe that runs Qwen3-0.6B on its own generated kernels. Matching Triton kernels, run in Triton's CPU interpreter, are the independent answer key. Everything runs on one laptop; Qwen3-1.7B is a stretch goal.
 
+**Who it is for.** TileXe is an open-source tool for people with an ordinary Intel laptop like the one in section 2 (Iris Xe graphics, 16 GB of RAM, Ubuntu) who want to learn how GPU kernels, compilers and LLM inference work by building and using one, for fun, for learning or for their profile. Nothing in it needs a discrete GPU, a cloud account or a paid service. Someone else should be able to clone it, check their machine, convert the model and chat with it on their own laptop, or follow the chapters in `docs/chapters/` and build it themselves.
+
 **Four deliverables**
 
 1. **Kernel library:** the same kernels written in Triton (checked in its CPU interpreter) and in hand-tuned OpenCL for Iris Xe.
@@ -37,13 +39,13 @@ TileXe is a tile-level kernel compiler for Intel Iris Xe that runs Qwen3-0.6B on
 | 4 | Qwen3-0.6B end to end | Logits match Hugging Face layer by layer | Layer-diff script |
 | 5 | Qwen3-0.6B int8 | Generates coherent text within the RAM budget | Perplexity + manual check |
 | 6 | Prefill throughput on Iris Xe | Faster than the PyTorch CPU path on the same weights | Model benchmark |
-| 7 | Reproducibility | Fresh clone to full report with documented commands | Re-run from scratch |
+| 7 | Reproducible and installable by others | A fresh clone on another Iris Xe laptop installs, passes `tilexe doctor`, converts the model, chats, and rebuilds the report with documented commands | Clean-account install test (section 12) |
 
 **Name:** TileXe (tile programming on Intel Xe). The subtitle for the profile is: *a tile-based kernel compiler and LLM inference engine for Intel Iris Xe.*
 
 ## 2. Hardware reality check and resource budgets
 
-Your laptop runs every stage. Memory bandwidth, not compute, will limit decoding.
+This is the machine TileXe targets and was planned on, and it runs every stage. Other Iris Xe laptops follow the same steps; the phase 1 probe (later `tilexe doctor`) records what differs. Memory bandwidth, not compute, will limit decoding.
 
 | Resource | Your machine | Implication |
 | --- | --- | --- |
@@ -98,7 +100,7 @@ The tied LM head is read on every generated token, so it is 26% of the 0.6B mode
 | Logs, plots, reports | < 0.5 GB |
 | Slack | ≥ 3 GB |
 
-Install CPU-only PyTorch (`--index-url https://download.pytorch.org/whl/cpu`); the default wheel pulls several gigabytes of CUDA libraries. Skip full oneAPI and the optional triton-cpu build unless you free another 10 GB. Keep one large model on disk at a time and clear `~/.cache/huggingface` between experiments.
+Install CPU-only PyTorch (`--index-url https://download.pytorch.org/whl/cpu`); the default wheel pulls several gigabytes of CUDA libraries. Skip full oneAPI; nothing here needs it. Keep one large model on disk at a time and clear `~/.cache/huggingface` between experiments.
 
 ### Hardware verification (do this first)
 
@@ -153,9 +155,10 @@ One repository holds the compiler, the Triton reference kernels, the engine and 
 
 ```text
 tilexe/
-  README.md  LICENSE  Makefile  pyproject.toml  requirements.lock
-  docs/                  architecture.md, kernel_specs.md, benchmarks.md, lessons.md
+  README.md  LICENSE  CONTRIBUTING.md  Makefile  pyproject.toml  requirements.lock
+  docs/                  install.md, troubleshooting.md, architecture.md, kernel_specs.md, benchmarks.md, lessons.md, chapters/
   tilexe/
+    cli.py               the `tilexe` command: doctor, bench, convert, chat, compile
     runtime/             device, buffer, queue, events, profiling
     dsl/                 decorators, tile ops, AST to IR
     ir/                  types, ops, verifier, printer
@@ -169,7 +172,8 @@ tilexe/
   triton_ref/            Triton versions of every kernel
   bench/                 probe, stream, peak_flops, roofline, kernels, model, compare
   eval/                  numerics, layer_diff, perplexity, generation_checks
-  results/               <date>_<git-sha>/ system_info.json, raw/*.json, plots/*.png
+  results/               <date>_<git-sha>/ system_info.json, raw/*.json, plots/*.png; community/ for other people's machines
+  examples/              small DSL kernels to compile and inspect
   tests/                 unit tests per kernel and per pass
 ```
 
@@ -242,6 +246,7 @@ Twelve phases, each ending in a gate you can check. A phase starts when the phas
 - [ ] Run a vector-add kernel with profiling enabled and compare against NumPy.
 - [ ] Confirm the Triton interpreter runs a vector add (`TRITON_INTERPRET=1`).
 - [ ] Save everything to `results/<run>/system_info.json`.
+- [ ] Start `tilexe/cli.py` with a `doctor` command that runs the probe and prints the fix for anything missing. Later phases add `bench` (phase 2), `compile` (phase 6), `convert` (phase 8) and `chat` (phase 10).
 
 ### Phase 2: Hardware limits
 
@@ -350,6 +355,8 @@ Do this once the engine works. Until then every kernel runs on a sensible defaul
 - [ ] On a clean boot, plugged in, with the power profile fixed, run `make bench-hw bench-kernels bench-model eval`.
 - [ ] Run the baselines in section 9 on the same prompts.
 - [ ] Run `make report` to produce `report.md` and all plots.
+- [ ] Package the release as section 12 describes: `pip install -e .`, the `tilexe` command, `docs/install.md` and `docs/troubleshooting.md`.
+- [ ] Run the clean-account install test: a new Ubuntu user account on the laptop (or a second Iris Xe laptop) follows `docs/install.md` word for word, then runs `tilexe doctor`, `tilexe convert`, `tilexe chat` and `tilexe bench --quick`. Fix every step that needed knowledge not written down.
 - [ ] Write the README, record a short terminal demo, and finish `docs/lessons.md`.
 - [ ] Tag `v1.0` and archive the results folder.
 
@@ -653,7 +660,7 @@ Every number in the project comes from one protocol, one result schema and one s
 | B6 Model | TTFT, prefill and decode tokens/s, inter-token latency, peak RSS, launches per token | 0.6B (and 1.7B if the stretch goal is done); fp16 and int8; Iris Xe and CPU; prompts of 32, 128, 512, 1,024 tokens; 128 new tokens | llama.cpp (see below), PyTorch CPU |
 | B7 Model ablations | Effect of fusion, autotuning (if done), int8 versus fp16, GPU versus CPU decode | 0.6B, one factor at a time | Full configuration |
 
-**Model baselines.** Run llama.cpp on the same machine with a GGUF of the same model at F16 and Q8\_0 (the closest match to int8 weights), using its CPU build and its Vulkan build; add the SYCL or OpenVINO build if time allows. Use the same prompts and 128 new tokens, and measure with `llama-bench` plus one end-to-end run. State the quantization difference next to every comparison: Q8\_0 uses block size 32, TileXe uses group size 128. Add Hugging Face `transformers` on the CPU as the naive reference.
+**Model baselines.** Run llama.cpp on the same machine with a GGUF of the same model at F16 and Q8\_0 (the closest match to int8 weights), using its CPU build and its Vulkan build. Use the same prompts and 128 new tokens, and measure with `llama-bench` plus one end-to-end run. State the quantization difference next to every comparison: Q8\_0 uses block size 32, TileXe uses group size 128. Add Hugging Face `transformers` on the CPU as the naive reference.
 
 ### Figures to produce
 
@@ -782,12 +789,12 @@ The likeliest problems are thermal noise, the compiler growing past its scope, a
 | 2 | Matmul far below the expected fraction of peak | Medium | Best hand-written variant under 30% of measured fp32 peak | Check sub-group size, SLM bank conflicts and register pressure one at a time; if the ceiling is real, lower the target and let the roofline explain it |
 | 3 | Thermal throttling and noisy timings on a 15 W laptop chip | High | Coefficient of variation above 5%; GPU clock falling during runs | Cool-down between runs, shorter bursts, a hard surface or stand, report sustained and burst numbers separately |
 | 4 | Out of memory while loading a model (most likely the 1.7B stretch goal) | Low | Peak RSS above 6 GB; swap in use | Convert one tensor at a time, memory-map files, use int8 or int4, close the browser; stay on 0.6B |
-| 5 | Disk fills up | Medium | Under 3 GB free | Delete the Hugging Face cache after conversion, keep one large model at a time, skip full oneAPI and the triton-cpu build |
+| 5 | Disk fills up | Medium | Under 3 GB free | Delete the Hugging Face cache after conversion, keep one large model at a time, skip full oneAPI |
 | 6 | fp16 overflow or `NaN` in activations | Medium | `inf` or `NaN` in the layer diff or the per-layer maximum log | Keep the residual stream and norms in fp32 (the default); check bf16 to fp16 conversion range |
 | 7 | `import triton` or the interpreter fails without a GPU | Low | Phase 1 check fails | Check kernels against the PyTorch references alone; Triton is not on the critical path |
 | 8 | Compiler scope creep | High | Phase 7 running well past plan; passes not on the matmul critical path | Obey the scope limits in section 7; finish the vertical slice (matmul, softmax, RMSNorm) first; any kernel the compiler cannot yet produce stays hand-written in the engine, and the report says so |
 | 9 | Decode on Iris Xe is no faster than the CPU | High | B6 results; similar laptops showed 0.77–1.18x CPU decode speed in an outside benchmark | Report it as the memory-bandwidth finding it is, explain it with the roofline, show the hybrid test, and put the emphasis on prefill |
-| 10 | A baseline will not build (llama.cpp Vulkan, SYCL, OpenVINO) | Medium | Build errors in phase 12 | Use CPU and Vulkan builds only, or prebuilt releases; list baselines that were not run; never quote numbers that were not measured here |
+| 10 | A baseline will not build (llama.cpp Vulkan) | Medium | Build errors in phase 12 | Use CPU and Vulkan builds only, or prebuilt releases; list baselines that were not run; never quote numbers that were not measured here |
 | 11 | Driver or kernel update changes performance mid-project | Low | `system_info.json` differs between runs | Pin versions, avoid `apt upgrade` during benchmark phases, rerun affected results |
 | 12 | GPU hang or driver reset on a long kernel | Medium | `dmesg` shows an `i915` hang message | Split large dispatches, keep each launch short, reduce register pressure, record the offending configuration in the tuner as invalid |
 | 13 | Shared-memory race bugs in SLM code | Medium | Results change between runs | Run each kernel 100 times and compare; test with a barrier removed to confirm the test catches it; keep the hand-written version as an oracle |
@@ -802,13 +809,34 @@ The likeliest problems are thermal noise, the compiler growing past its scope, a
 | G4 | 7 | Is the generated matmul at least 60% of hand-written? | Continue to the model phases | Freeze the compiler as a prototype, use hand-written kernels in the engine and report the measured gap |
 | G5 | 9 | Do hidden states match Hugging Face within the section 10 targets? | Start performance work | Fix correctness first; no speed numbers until it passes |
 
-## 12. Deliverables, documentation and portfolio packaging
+## 12. Deliverables, open-source release and documentation
 
-The project is done when a stranger can clone the repository, reproduce the report, and see that every claim in the README traces to a raw result file.
+The project is done when a stranger with a similar laptop can clone the repository, install it, chat with the model on their own machine, reproduce the report, and see that every claim in the README traces to a raw result file.
+
+### What someone else gets
+
+| Command | What it does |
+| --- | --- |
+| `tilexe doctor` | Checks the machine: Iris Xe visible to OpenCL, the three extensions, the `render` group, RAM and disk; prints the fix for anything missing |
+| `tilexe bench --quick` | A few minutes of measurements (bandwidth, peak compute, matmul, GEMV) written to `results/`, with the machine's details |
+| `tilexe convert Qwen/Qwen3-0.6B --dtype int8` | Downloads the model from Hugging Face and writes the `.tilexe` file on the user's own machine; weights are never redistributed |
+| `tilexe chat` | The chat CLI on Iris Xe, with the stats line |
+| `tilexe compile examples/matmul.py --dump-ir --dump-cl` | Shows one kernel going through the compiler, for learning |
+
+**Supported hardware.** Tested: the laptop in section 2. Expected to work: other Intel laptops with Iris Xe graphics on Ubuntu 24.04 with at least 16 GB of RAM; `tilexe doctor` says what differs, and numbers will differ. Not supported: Windows, macOS, discrete or NVIDIA GPUs.
+
+**Two ways to use it.** Users install it and run the commands above. Learners follow `docs/chapters/` from chapter 1; each `phase-N-done` tag is a checkpoint they can compare their own code with.
+
+**Community results.** `tilexe bench --quick` writes one JSON file per machine. Other people can add theirs to `results/community/` by pull request, and the README keeps a small table of machines and their measured ceilings.
 
 ### Deliverables checklist
 
-- [ ] **Repository** with the layout in section 4, a license and a `Makefile`; every phase tagged.
+- [ ] **Repository** with the layout in section 4, a `Makefile` and every phase tagged.
+- [ ] **License:** choose an open-source license (for example MIT or Apache-2.0) and add `LICENSE`.
+- [ ] **Packaging:** `pyproject.toml` so `pip install -e .` gives the `tilexe` command; pinned `requirements.lock`.
+- [ ] **`docs/install.md`:** every step from a fresh Ubuntu 24.04 install, tested by the clean-account test in phase 12.
+- [ ] **`docs/troubleshooting.md`:** no GPU in `clinfo`, missing `render` group, missing extensions, out of memory, slow or noisy numbers.
+- [ ] **`CONTRIBUTING.md`:** how to report a problem with the machine's `tilexe doctor` output, and how to add community results.
 - [ ] **README** (outline below) with the best figures embedded.
 - [ ] **`docs/architecture.md`:** the section 3 diagram and module contracts, updated to what was built.
 - [ ] **`docs/kernel_specs.md`:** one entry per kernel from the section 6 template.
@@ -822,23 +850,26 @@ The project is done when a stranger can clone the repository, reproduce the repo
 ### README outline
 
 1. One-paragraph summary and a figure (roofline with kernels placed on it).
-2. What it is and what it is not (non-goals from section 1).
-3. Quick start: install, probe, run the chat CLI.
-4. Architecture diagram and a table of modules.
-5. Results: three headline figures (matmul ladder, model speed versus baselines, compiler pass ablation), each with one sentence of interpretation and a link to the raw files.
-6. How to reproduce: the `make` targets and expected run times.
-7. Compiler tour: one kernel from DSL to IR to OpenCL, side by side.
-8. Limitations and honest comparisons (including where a baseline won).
-9. References and acknowledgements.
+2. Who it is for, and the supported hardware.
+3. What it is and what it is not (non-goals from section 1).
+4. Quick start: install, `tilexe doctor`, convert, chat.
+5. Architecture diagram and a table of modules.
+6. Results: three headline figures (matmul ladder, model speed versus baselines, compiler pass ablation), each with one sentence of interpretation and a link to the raw files.
+7. How to reproduce: the `make` targets and expected run times.
+8. Compiler tour: one kernel from DSL to IR to OpenCL, side by side.
+9. Learn by building it: link to `docs/chapters/`.
+10. Community results, and how to add yours.
+11. Limitations and honest comparisons (including where a baseline won).
+12. References, acknowledgements and license.
 
 ### Honesty rules for claims
 
 - Quote only numbers from your own result files, with the hardware and commit named.
-- Say "on an i7-1355U with Iris Xe" every time; never imply datacenter-GPU performance.
+- Name the laptop every time ("on an i7-1355U with Iris Xe"); never imply that other machines will get the same numbers.
 - State quantization differences beside every baseline comparison.
 - Credit Triton, the Qwen team, Hugging Face and llama.cpp, and check the model licenses on the Hub before redistributing weights; distribute conversion scripts, not converted files.
 
-### Profile text (fill the brackets from your results only)
+### Profile text (for anyone who builds it; fill the brackets from your own results only)
 
 > **TileXe** — a tile-based kernel compiler and LLM inference engine for Intel Iris Xe. Designed a Python tile DSL with an IR, \[N\] optimization passes (fusion, SLM placement, sub-group mapping, DP4A selection) and an OpenCL backend; the generated matmul reaches \[X\]% of the hand-written kernel and \[Y\]% of the measured fp32 peak. Ran Qwen3-0.6B in int8 end to end on an integrated GPU (\[P\] tokens/s prefill, \[D\] tokens/s decode) and validated it against Hugging Face (top-1 agreement \[A\]%, perplexity within \[B\]%). Checked every kernel against independent Triton reference kernels.
 
@@ -853,12 +884,10 @@ One-line version: *Tile-level GPU kernel compiler for Intel integrated graphics,
 | 3 | Int4 weights | Raises the decode ceiling; adds an accuracy trade-off to evaluate |
 | 4 | Tile-interleaved weight repacking | Tests whether layout, not tile size, limits matmul |
 | 5 | GPU-side sampling | Removes the per-token logits read-back |
-| 6 | A second backend (for example SPIR-V through Vulkan) | Shows the IR is retargetable |
-| 7 | Build triton-cpu and compare its AVX2 output with the CPU baseline | A second real tile compiler to study; needs about 10 GB free disk |
 
 ### Definition of done
 
-All required phase gates passed (phase 11 is optional); success criteria 1 to 7 in section 1 each marked met, or not met with the measured reason; `make env test bench-smoke` passes on a fresh clone; the report builds from the archived results; the README is complete.
+All required phase gates passed (phase 11 is optional); success criteria 1 to 7 in section 1 each marked met, or not met with the measured reason; the clean-account install test passes; `make env test bench-smoke` passes on a fresh clone; the report builds from the archived results; the README is complete.
 
 ## 13. Glossary, assumptions and sources
 
@@ -914,8 +943,6 @@ These came from documentation, other laptops or general knowledge, not from your
 ### Sources opened while preparing this plan
 
 - [Intel XPU backend for Triton](https://github.com/intel/intel-xpu-backend-for-triton): supported GPUs listed as Data Center Max and Flex, Arc A770, Arc B580 and Arc Pro B-Series; no Iris Xe.
-- [triton-cpu](https://github.com/triton-lang/triton-cpu): experimental CPU backend, Linux only, built from source.
-- [Bridging tiled DSLs to a CPU matrix accelerator via MLIR nano-kernels (arXiv 2612.04467)](https://arxiv.org/pdf/2612.04467): how Triton CPU and cuTile CPU map programs to threads and `tl.dot` to AMX.
 - [Gemma 4 E2B on an Intel Iris Xe laptop: Vulkan, SYCL, OpenVINO or the CPU](https://www.neura.market/directories/midjourney/blog/devto-5170993): prefill and decode speeds on 13th-generation laptops (a similar i5-1335U, not your i7-1355U).
 - [Qwen3-1.7B config](https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/config.json) and [Qwen3-0.6B config](https://huggingface.co/Qwen/Qwen3-0.6B/blob/main/config.json): all model dimensions used above.
 
@@ -927,6 +954,5 @@ These came from documentation, other laptops or general knowledge, not from your
 - [Programming Intel XMX with SYCL joint matrix](https://www.intel.com/content/www/us/en/docs/oneapi/optimization-guide-gpu/2024-2/programming-intel-xmx-using-sycl-joint-matrix.html) (note that it requires matrix hardware)
 - [OpenCL `cl_intel_subgroups` extension](https://registry.khronos.org/OpenCL/extensions/intel/cl_intel_subgroups.html) and the [Intel SGEMM sample article](https://www.codeproject.com/Articles/994769/SGEMM-for-Intel-Processor-Graphics)
 - [llama.cpp SYCL backend notes](https://raw.githubusercontent.com/ggml-org/llama.cpp/HEAD/docs/backend/SYCL.md)
-- [NVIDIA cuTile Python quickstart](https://docs.nvidia.com/cuda/cutile-python/quickstart.html) and [Warp tile programming](https://nvidia.github.io/warp/stable/user_guide/tiles.html): for how other tile models are designed (cuTile does not support the T4)
 
 As of 16 December 2026.
