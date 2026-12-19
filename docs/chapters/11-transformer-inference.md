@@ -19,7 +19,7 @@ Qwen3 knows 151,936 different tokens. That list is its **vocabulary**.
 
 ## Embedding
 
-Each token number picks one row from a big table called the **embedding**. For Qwen3-1.7B each row has 2,048 numbers. So a token becomes a vector of 2,048 numbers, the **hidden state**. This is just a lookup, no maths.
+Each token number picks one row from a big table called the **embedding**. For Qwen3-1.7B each row has 2,048 numbers (1,024 for the 0.6B model). So a token becomes a vector of 2,048 numbers, the **hidden state**. This is just a lookup, no maths.
 
 ## Decoder layers
 
@@ -56,7 +56,7 @@ This is why the blueprint expects big wins on prefill and modest ones on decode.
 
 ## The KV cache
 
-Attention needs information from every earlier token. Recomputing it each step would be wasteful, so each layer **stores** two vectors per past token, the **K** (key) and **V** (value), and reuses them. That store is the **KV cache**.
+Attention needs information from every earlier token. Recomputing it each step would be wasteful, so each layer **stores** two vectors per past token, the **K** (key) and **V** (value), and reuses them. Chapter 12 explains what keys and values are; for now they're just numbers worth keeping. That store is the **KV cache**.
 
 Size per token: 28 layers × 8 heads × 128 numbers × 2 bytes × 2 (K and V) = **112 KiB**. At the 2,048-token limit: ~235 MB. TileXe allocates it once at full size.
 

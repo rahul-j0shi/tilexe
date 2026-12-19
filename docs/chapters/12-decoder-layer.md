@@ -9,6 +9,20 @@ Chapter 11 said each layer does attention and an MLP, with a residual add after 
 
 ![The Qwen3 decoder layer (repeated 28 times)](diagrams/12-one-layer.drawio.svg)
 
+## The matrices in one layer
+
+Every projection is a matmul `[M, K] × [K, N]` (chapter 2): K numbers go in, N come out.
+
+| Projection | Qwen3-0.6B | Qwen3-1.7B |
+| --- | --- | --- |
+| Q | 1,024 → 2,048 | 2,048 → 2,048 |
+| K, V (each) | 1,024 → 1,024 | 2,048 → 1,024 |
+| Output | 2,048 → 1,024 | 2,048 → 2,048 |
+| Gate, up (each) | 1,024 → 3,072 | 2,048 → 6,144 |
+| Down | 3,072 → 1,024 | 6,144 → 2,048 |
+
+Q is wider than K and V because there are 16 query heads but only 8 key/value heads, each 128 numbers wide (explained below).
+
 ## RMSNorm
 
 Values can drift bigger or smaller through the layers. **RMSNorm** rescales a vector so its typical size is about 1, then multiplies by learned weights `w`:
@@ -47,7 +61,17 @@ Attention runs as several independent **heads**, each working on a 128-number sl
 softmax(x)_i = exp(x_i − max) / sum of exp(x_j − max)
 ```
 
-Subtracting the maximum first stops `exp` from overflowing. The **online** version finds the max and the sum in one pass: keep a running max `m` and running sum `s`; when a bigger value arrives, shrink `s` by `exp(old m − new m)` before adding.
+`exp(x)` is e (about 2.718) raised to the power x. It makes every score positive and makes big scores much bigger. Subtracting the maximum first stops `exp` from overflowing.
+
+The **online** version finds the max and the sum in one pass, which matters when the row arrives in tiles: keep a running max `m` and a running sum `s`; when a bigger value arrives, shrink `s` by `exp(old m − new m)` before adding. For the scores 1, 3, 2:
+
+| Read | Running max `m` | Running sum `s` |
+| --- | --- | --- |
+| 1 | 1 | exp(0) = 1 |
+| 3 | 3 | 1 × exp(1 − 3) + exp(0) = 1.135 |
+| 2 | 3 | 1.135 + exp(2 − 3) = 1.503 |
+
+So softmax(3) = exp(3 − 3) ÷ 1.503 = 0.67, the same as the two-pass formula gives.
 
 ## QK-norm
 
@@ -68,6 +92,8 @@ SwiGLU = SiLU(gate) × up,    SiLU(x) = x × sigmoid(x)
 ```
 
 SiLU is a smooth on/off switch, so the gate decides how much of each "up" value passes. Then **down** (6,144 → 2,048) brings it back to size.
+
+![The MLP with SwiGLU (sizes for Qwen3-1.7B)](diagrams/12-mlp-swiglu.drawio.svg)
 
 ## Residual connections
 

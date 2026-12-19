@@ -19,6 +19,8 @@ Chapter 12 listed every piece of a layer. Matmul and GEMV are done (chapter 10).
 | Embedding gather | look up rows, dequantizing on the fly | one work-group per token |
 | Residual add | `x + y` | elementwise |
 
+"Grid over (KV head, its 2 query heads)" means one program instance per KV head, handling the two query heads that share it (chapter 12's GQA), so each cached K and V is read once for both.
+
 Prefill attention in this tiled, online-softmax form is the idea behind **flash attention**: never build the full table of scores, just keep a running result per query tile.
 
 Decode attention reads the whole KV cache for every token, so its speed is set by KV cache bytes, not by maths.
