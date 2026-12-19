@@ -2,11 +2,15 @@
 
 TileXe is a tile-level kernel compiler for Intel Iris Xe that runs Qwen3-0.6B on its own generated kernels, with matching Triton kernels, run in Triton's CPU interpreter, as the answer key. Everything runs on one laptop.
 
-In plain words: it's a program that writes fast code for a laptop's built-in graphics chip, uses that code to run a small AI chat model on the laptop, and measures carefully how fast and how accurate it is. You can install it and use it, or build it yourself from the chapters to learn why GPU code is fast or slow.
+**In plain words.** An AI chat model is a very long list of numbers (its *weights*) plus a recipe for combining them with the text it's given. Running the recipe is almost entirely one tiny step: multiply two numbers and add the result to a running total, billions of times for every word it writes. So the whole question of how fast a model runs becomes: **how fast can this machine do billions of multiply-adds, and how fast can it fetch the numbers it needs?**
+
+An ordinary laptop already has the right tool for that job. Its built-in graphics chip (here, Intel Iris Xe) has hundreds of small workers that can all do the same multiply-add at the same time. TileXe is a program that writes the code those workers run. Each piece of that code is a *kernel*, and TileXe writes kernels in terms of *tiles*, small blocks cut from big tables of numbers, so the workers can reuse numbers instead of fetching them again. TileXe then uses those kernels to run a small chat model, Qwen3-0.6B, on the laptop, and measures how fast and how accurate it is.
+
+Anyone can install it and use it, or build it from the chapters to learn why GPU code is fast or slow.
 
 ## Who it's for
 
-People with an ordinary Intel laptop who want to understand GPU kernels, compilers and LLM inference by building and using a real one, for fun, for learning or for their profile. You don't need a gaming GPU, a cloud account or any paid service, and you don't need a GPU or machine-learning background: Python and basic programming are enough.
+Anyone with an ordinary Intel laptop who wants to understand GPU kernels, compilers and LLM inference by building and using a real one, for fun, for study or for a portfolio. You don't need a gaming GPU, a cloud account or any paid service, and you don't need a GPU or machine-learning background: Python and basic programming are enough.
 
 ## Hardware it targets
 
@@ -18,7 +22,7 @@ People with an ordinary Intel laptop who want to understand GPU kernels, compile
 | OS | Ubuntu 24.04 |
 | Tested on | i7-1355U, 16 GB, Ubuntu 24.04 |
 
-Other Iris Xe laptops should work, and `tilexe doctor` tells you what differs on yours; your numbers will differ too. Windows, macOS, and discrete or NVIDIA GPUs are not supported.
+Other Iris Xe laptops should work; `tilexe doctor` reports what differs on a given machine, and measured numbers will differ too. Windows, macOS, and discrete or NVIDIA GPUs are not supported.
 
 ## Quick start (planned)
 
@@ -28,12 +32,12 @@ The code is being built phase by phase, so these commands are the planned interf
 git clone https://github.com/rahul-j0shi/tilexe && cd tilexe
 make env                                     # virtual environment with pinned packages (system setup: docs/install.md)
 tilexe doctor                                # is the Iris Xe visible, and is anything missing?
-tilexe convert Qwen/Qwen3-0.6B --dtype int8  # download and convert the model on your machine
-tilexe chat                                  # chat with it on your GPU
-tilexe bench --quick                         # measure your laptop in a few minutes
+tilexe convert Qwen/Qwen3-0.6B --dtype int8  # download and convert the model locally
+tilexe chat                                  # chat with it on the GPU
+tilexe bench --quick                         # measure the laptop in a few minutes
 ```
 
-`tilexe compile examples/matmul.py --dump-ir --dump-cl` shows one kernel going through the compiler. Model weights are never redistributed; `convert` fetches them from Hugging Face for you.
+`tilexe compile examples/matmul.py --dump-ir --dump-cl` shows one kernel going through the compiler. Model weights are never redistributed; `convert` fetches them from Hugging Face.
 
 ## Learn by building it
 
@@ -49,7 +53,7 @@ New to GPUs, kernels or compilers? The [roadmap](docs/chapters/00-roadmap.md) te
 ## What you'll learn
 
 - How tile-level programming maps to work-items, sub-groups and shared memory on a GPU without matrix hardware.
-- A real tile language (Triton), well enough to write reference kernels, and then how to build your own.
+- A real tile language (Triton), well enough to write reference kernels, and then how to build a tile compiler from scratch.
 - How to produce measured, reproducible numbers and explain them with a roofline model.
 
 ## Non-goals
@@ -67,7 +71,7 @@ The work is split into twelve phases. Each phase ends with a **gate**: a check t
 
 ## Contributing (planned)
 
-Once `tilexe bench --quick` exists, you'll be able to add your laptop's results to `results/community/` with a pull request, so others can compare machines. Problems are easiest to fix with the output of `tilexe doctor` attached.
+Once `tilexe bench --quick` exists, anyone will be able to add a laptop's results to `results/community/` with a pull request, so others can compare machines. Problems are easiest to fix with the output of `tilexe doctor` attached.
 
 ## Status
 
