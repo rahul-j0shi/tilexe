@@ -47,21 +47,21 @@ TileXe is a tile-level kernel compiler for Intel Iris Xe that runs Qwen3-0.6B on
 
 This is the machine TileXe targets and was planned on, and it runs every stage. Other Iris Xe laptops follow the same steps; the phase 1 probe (later `tilexe doctor`) records what differs. Memory bandwidth, not compute, will limit decoding.
 
-| Resource | Your machine | Implication |
+| Resource | Reference laptop | Implication |
 | --- | --- | --- |
 | CPU | i7-1355U, 2 performance + 8 efficiency cores, 12 threads, AVX2 + AVX-VNNI, no AVX-512 or AMX | CPU baseline uses AVX2; pin benchmark threads (`taskset`) so efficiency cores do not add noise |
 | GPU | Iris Xe (Xe-LP, shared memory), expected 96 EUs; Intel lists Raptor Lake-U Iris Xe on [Ubuntu 24.04+ with kernel 6.7+](https://dgpu-docs.intel.com/overview/supported-hardware/i915-driver-gpus.html) | OpenCL works; no XMX matrix unit, so no hardware matmul instruction; DP4A (int8 dot product) is the closest feature |
-| RAM | 16 GB shared with the GPU, 8.1 GB free now | GPU buffers live in system RAM; plan for ≤ 6 GB peak |
-| Disk | 13 GB free | Strict budget below |
+| RAM | 16 GB shared with the GPU (about 8 GB free in everyday use) | GPU buffers live in system RAM; plan for ≤ 6 GB peak |
+| Disk | 10 GB or more free | Budget below |
 | OS | Ubuntu 24.04 LTS | Kernel 6.8 satisfies the driver requirement |
 
-**Theoretical peaks to measure against.** Xe-LP does 16 fp32 FLOP per EU per clock. At about 1.3 GHz and 96 EUs that is roughly 2 TFLOPS; treat this as a guess until the phase 2 micro-benchmarks give the real figure. Bandwidth is unknown until measured, and depends on whether your RAM runs in dual-channel mode (check with `sudo dmidecode -t memory`).
+**Theoretical peaks to measure against.** Xe-LP does 16 fp32 FLOP per EU per clock. At about 1.3 GHz and 96 EUs that is roughly 2 TFLOPS; treat this as a guess until the phase 2 micro-benchmarks give the real figure. Bandwidth is unknown until measured, and depends on whether the RAM runs in dual-channel mode (check with `sudo dmidecode -t memory`).
 
 **Expectation from similar laptops.** On three 13th-generation Intel laptops, [Iris Xe read prompts 3.7–5.2x faster than the CPU but generated tokens at only 0.77–1.18x CPU speed](https://www.neura.market/directories/midjourney/blog/devto-5170993). Plan the project around prefill wins and decode being bandwidth-bound.
 
 ### Model sizes and memory
 
-Both models share 28 layers, 16 query heads, 8 KV heads and head dimension 128 (from their Hugging Face `config.json` files). The parameter counts below are my own arithmetic from those configs.
+Both models share 28 layers, 16 query heads, 8 KV heads and head dimension 128 (from their Hugging Face `config.json` files). The parameter counts below are computed from those configs.
 
 |  | Qwen3-0.6B | Qwen3-1.7B |
 | --- | --- | --- |
@@ -89,7 +89,7 @@ The tied LM head is read on every generated token, so it is 26% of the 0.6B mode
 | Weight conversion peak | Convert one tensor at a time; never hold two full copies |
 | Headroom | ≥ 2 GB; close the browser if you try 1.7B |
 
-### Disk budget (13 GB free)
+### Disk budget (10 GB or more)
 
 | Item | Estimate |
 | --- | --- |
@@ -107,7 +107,7 @@ Install CPU-only PyTorch (`--index-url https://download.pytorch.org/whl/cpu`); t
 - `lscpu`, `free -h`, `df -h /`: confirm the specifications above.
 - `clinfo`: record device name, compute units, max clock, global memory, local memory size, sub-group sizes and extensions. Confirm `cl_khr_integer_dot_product`, `cl_intel_subgroups`, `cl_khr_fp16`.
 - `sudo dmidecode -t memory`: record RAM type, speed and channel count.
-- `groups`: your user must be in the `render` group to open the GPU without root.
+- `groups`: the user must be in the `render` group to open the GPU without root.
 - Save all of this as `results/system_info.json`; every benchmark report embeds it.
 
 ## 3. System architecture
@@ -931,19 +931,19 @@ All required phase gates passed (phase 11 is optional); success criteria 1 to 7 
 
 ### Assumptions to verify in phase 1
 
-These came from documentation, other laptops or general knowledge, not from your machine. Check each before relying on it.
+These came from documentation, other laptops or general knowledge, not from the target machine. Check each before relying on it.
 
-- Your driver exposes OpenCL on the Iris Xe with `cl_khr_integer_dot_product`, `cl_intel_subgroups` and `cl_khr_fp16`, and the EU count and clock are what section 2 assumes (96 EUs, about 1.3 GHz).
+- The driver exposes OpenCL on the Iris Xe with `cl_khr_integer_dot_product`, `cl_intel_subgroups` and `cl_khr_fp16`, and the EU count and clock are what section 2 assumes (96 EUs, about 1.3 GHz).
 - `pip install triton` imports and the interpreter runs on a machine without a GPU.
 - `pyopencl` installs cleanly against the system OpenCL loader.
 - The model file sizes in section 2 (estimates from parameter counts).
 - The tensor names in section 8 and the `enable_thinking` option of the Qwen3 chat template (check the files and template you download).
-- Your RAM's channel configuration, which sets the decode ceiling.
+- The RAM's channel configuration, which sets the decode ceiling.
 
 ### Sources opened while preparing this plan
 
 - [Intel XPU backend for Triton](https://github.com/intel/intel-xpu-backend-for-triton): supported GPUs listed as Data Center Max and Flex, Arc A770, Arc B580 and Arc Pro B-Series; no Iris Xe.
-- [Gemma 4 E2B on an Intel Iris Xe laptop: Vulkan, SYCL, OpenVINO or the CPU](https://www.neura.market/directories/midjourney/blog/devto-5170993): prefill and decode speeds on 13th-generation laptops (a similar i5-1335U, not your i7-1355U).
+- [Gemma 4 E2B on an Intel Iris Xe laptop: Vulkan, SYCL, OpenVINO or the CPU](https://www.neura.market/directories/midjourney/blog/devto-5170993): prefill and decode speeds on 13th-generation laptops (a similar i5-1335U, not the reference i7-1355U).
 - [Qwen3-1.7B config](https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/config.json) and [Qwen3-0.6B config](https://huggingface.co/Qwen/Qwen3-0.6B/blob/main/config.json): all model dimensions used above.
 
 ### Further reading (found in search results; not read in full)

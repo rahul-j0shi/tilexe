@@ -19,7 +19,7 @@ Every chapter starts with its prerequisites and ends with two review questions. 
 3. [GPU architecture and the execution model](03-gpu-execution-model.md): how a GPU splits work. **Build phase 1, part 1:** set up the laptop (gate G1).
 4. [OpenCL programming](04-opencl-programming.md): your first kernel. **Build phase 1, part 2:** probe the GPU.
 5. [The memory hierarchy and bandwidth](05-memory-hierarchy-and-bandwidth.md): why fetching numbers is often the real limit.
-6. [Hardware characterization and the roofline model](06-roofline-model.md): measure your chip's ceilings. **Build phase 2** (gate G2).
+6. [Hardware characterization and the roofline model](06-roofline-model.md): measure the chip's ceilings. **Build phase 2** (gate G2).
 
 ### Part 2: Tile programming and kernel optimization
 

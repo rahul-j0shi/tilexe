@@ -11,7 +11,7 @@ Think of a desk in a library.
 
 | Place | OpenCL name | Size | Speed | Picture |
 | --- | --- | --- | --- | --- |
-| Global memory | `__global` | GBs (your RAM) | slowest | the library shelves |
+| Global memory | `__global` | GBs (the system RAM) | slowest | the library shelves |
 | Shared local memory (SLM) | `__local` | ~64 KB per work-group | fast | a shared table for your team |
 | Registers | private variables | a few hundred bytes per work-item | fastest | what's in your hands |
 
@@ -21,7 +21,7 @@ Rule: fetch from the shelves **once**, keep it on the table or in your hands, an
 
 ## Memory bandwidth
 
-**Bandwidth** is how many bytes per second memory can deliver, in **GB/s**. A similar laptop measured about 26.5 GB/s. You'll measure yours in chapter 6. It depends on whether your RAM runs in **dual-channel** mode: with two memory sticks (or soldered memory wired as two channels), the chip can read from both at once, roughly doubling bandwidth. `sudo dmidecode -t memory` shows it.
+**Bandwidth** is how many bytes per second memory can deliver, in **GB/s**. A similar laptop measured about 26.5 GB/s. Chapter 6 measures the real figure on the machine in front of you. It depends on whether your RAM runs in **dual-channel** mode: with two memory sticks (or soldered memory wired as two channels), the chip can read from both at once, roughly doubling bandwidth. `sudo dmidecode -t memory` shows it.
 
 ## The decode speed limit
 

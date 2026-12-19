@@ -11,7 +11,7 @@ A laptop is a noisy place to measure: it heats up, slows down, and runs other th
 2. **Cool down** between runs; log temperature and GPU clock during every run.
 3. **Warm up:** at least 10 untimed runs per kernel config, one untimed generation per model config. Compile time and first-load time are reported separately as **cold start**.
 4. **Repeat:** kernels at least 30 timed runs, in 3 separate program launches; models 5 generations of 128 tokens.
-5. **Pin the CPU** to fixed cores so its slower efficiency cores don't add noise. The i7-1355U has 2 fast performance cores and 8 efficiency cores; `taskset -c 0-3 python bench.py` keeps the Python host on the first four logical CPUs, which belong to the performance cores (check with `lscpu --extended`).
+5. **Pin the CPU** to fixed cores so its slower efficiency cores don't add noise. The reference laptop's i7-1355U has 2 fast performance cores and 8 efficiency cores (other laptops differ); `taskset -c 0-3 python bench.py` keeps the Python host on the first four logical CPUs, which belong to the performance cores (check with `lscpu --extended`).
 6. **Interleave** variants as A, B, B, A so heat drift affects both equally; shuffle shape order.
 7. **Time correctly:** device events for kernels; wall clock around the whole call for end to end.
 8. **Correct first:** a result is only recorded if the kernel passed its check on the same inputs.

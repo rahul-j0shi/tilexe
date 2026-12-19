@@ -23,7 +23,7 @@ folder = snapshot_download("Qwen/Qwen3-0.6B",
 
 ## Memory budget
 
-Your laptop has 16 GB of RAM, shared with the GPU and the desktop. The 0.6B model is about 1.2 GB in bf16, so it fits easily, but the habit matters for bigger models (1.7B is 3.4 GB). The rule: **never hold two full copies**. So:
+The target laptop has 16 GB of RAM, shared with the GPU and the desktop. The 0.6B model is about 1.2 GB in bf16, so it fits easily, but the habit matters for bigger models (1.7B is 3.4 GB). The rule: **never hold two full copies**. So:
 
 1. Open the safetensors file with **memory mapping**: the operating system lets you treat the file as if it were in memory, but only reads the parts you touch.
 2. Process **one tensor at a time**: read it, convert it, write it out, let it go.

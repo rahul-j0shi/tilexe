@@ -16,7 +16,7 @@ The blueprint lists 10 (F1–F10). The three headline ones for the README:
 ## Reporting rules
 
 - Quote only your own measured numbers, with the hardware and commit named.
-- Say "on an i7-1355U with Iris Xe" every time.
+- Name the laptop every time, as in "on an i7-1355U with Iris Xe".
 - State quantization differences beside every baseline.
 - Credit Triton, Qwen, Hugging Face and llama.cpp. Share conversion scripts, not converted model files, and check the model licences.
 
@@ -53,12 +53,12 @@ The likeliest surprise: **decode on Iris Xe may be no faster than the CPU.** Tha
 | Command | What it does |
 | --- | --- |
 | `tilexe doctor` | checks the laptop and says how to fix what's missing |
-| `tilexe convert` | downloads Qwen3-0.6B and converts it on their machine |
-| `tilexe chat` | chats on their Iris Xe |
-| `tilexe bench --quick` | measures their laptop in a few minutes |
+| `tilexe convert` | downloads Qwen3-0.6B and converts it locally |
+| `tilexe chat` | chats on the laptop's Iris Xe |
+| `tilexe bench --quick` | measures the laptop in a few minutes |
 | `tilexe compile` | shows a kernel going through the compiler |
 
-Supported: Intel Iris Xe laptops on Ubuntu 24.04 with 16 GB of RAM, tested on yours. Not supported: Windows, macOS, discrete or NVIDIA GPUs. People can add their `tilexe bench --quick` results to `results/community/` by pull request, so the README can show how different laptops compare. Anyone who wants to learn rather than just use it follows these chapters, with your `phase-N-done` tags as checkpoints.
+Supported: Intel Iris Xe laptops on Ubuntu 24.04 with 16 GB of RAM, tested on the reference laptop. Not supported: Windows, macOS, discrete or NVIDIA GPUs. People can add their `tilexe bench --quick` results to `results/community/` by pull request, so the README can show how different laptops compare. Anyone who wants to learn rather than just use it follows these chapters, with the repo's `phase-N-done` tags as checkpoints.
 
 ## Definition of done
 
@@ -90,5 +90,5 @@ When you can answer these without notes, you've learned what the project set out
 
 ## Review questions
 
-- Could a stranger clone your repo and get your numbers? What would they need?
+- Could a stranger clone the repo and get the same numbers? What would they need?
 - Which of your results surprised you most, and can you explain it with the roofline?

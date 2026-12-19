@@ -5,7 +5,7 @@
 
 Chapter 2 showed a matmul is millions of independent multiply-adds. Independent means they can all happen at the same time. That's what a GPU is for.
 
-## CPU and GPU on the target laptop
+## CPU and GPU on the reference laptop
 
 | | CPU: i7-1355U | GPU: Iris Xe |
 | --- | --- | --- |
@@ -39,7 +39,7 @@ Why lockstep matters: if half a sub-group takes an `if` branch and half doesn't,
 
 ## Matrix hardware, and why Iris Xe has none
 
-Many bigger GPUs have special circuits that multiply a whole small block of numbers in one instruction. NVIDIA calls them **Tensor Cores**. Iris Xe has none, so on your laptop a matmul is many ordinary multiply-adds, and making that fast is chapter 10's job. You'll see Tensor Cores mentioned a lot in GPU writing; this project doesn't need them.
+Many bigger GPUs have special circuits that multiply a whole small block of numbers in one instruction. NVIDIA calls them **Tensor Cores**. Iris Xe has none, so on an Iris Xe laptop a matmul is many ordinary multiply-adds, and making that fast is chapter 10's job. You'll see Tensor Cores mentioned a lot in GPU writing; this project doesn't need them.
 
 Iris Xe's closest thing is **DP4A**: one instruction that multiplies four pairs of int8 numbers and adds them up. Chapter 10 uses it.
 

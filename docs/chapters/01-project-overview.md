@@ -5,11 +5,11 @@
 
 ## Project summary
 
-You are building a program that **writes fast code for your laptop's graphics chip**, and then using that code to **run a small AI chat model** on it.
+You are building a program that **writes fast code for a laptop's graphics chip**, and then using that code to **run a small AI chat model** on it.
 
 That's TileXe. Everything else in the blueprint is either a piece of that program, or a way to check it works and measure how fast it is.
 
-TileXe is open source, and it's built for people like you: an ordinary Iris Xe laptop and a wish to learn how this works, for fun or for your profile. When you finish, other people with a similar laptop can install what you built and use it.
+TileXe is open source. It's meant for anyone with an ordinary Iris Xe laptop who wants to learn how this works, for fun, for study or for a portfolio. Once it's built, anyone with a similar laptop can install it and use it.
 
 You need a laptop with an Intel Iris Xe GPU running Ubuntu, and basic Python. The [README](../../README.md#hardware-it-targets) has the details.
 
@@ -27,7 +27,7 @@ So the whole question of "how fast does the model run" becomes: **how fast can t
 
 ## Why a GPU
 
-Your laptop has two chips that can do maths:
+An Iris Xe laptop has two chips that can do maths. The numbers in these chapters come from the **reference laptop**, an i7-1355U with 16 GB of RAM:
 
 - **CPU** (the i7-1355U): a few very clever workers (12 threads). Great at doing different things one after another.
 - **GPU** (the Iris Xe): hundreds of simple workers that all do the same thing at the same time. Built for drawing pixels, but "do the same multiply-add on millions of numbers" is exactly what a model needs.

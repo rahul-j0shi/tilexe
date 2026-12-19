@@ -24,7 +24,7 @@ At decode, each token needs hundreds of tiny kernel launches. Python and the dri
 
 ## Hybrid CPU-GPU experiment
 
-Idea: prefill on the GPU (it's good at that), decode on the CPU. But on your laptop they share memory bandwidth (chapter 5), so the gain may be small. Measure it and report it either way. A clear "it didn't help, and here's why" is a real result.
+Idea: prefill on the GPU (it's good at that), decode on the CPU. But on an Iris Xe laptop they share memory bandwidth (chapter 5), so the gain may be small. Measure it and report it either way. A clear "it didn't help, and here's why" is a real result.
 
 ![The hybrid test: GPU prefill, CPU decode, one shared memory](diagrams/18-hybrid-test.drawio.svg)
 

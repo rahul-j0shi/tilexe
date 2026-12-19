@@ -3,7 +3,7 @@
 **Prerequisites:** chapters 2 (FLOPs), 4 (profiling), 5 (bandwidth).
 **Blueprint coverage:** section 2 (peaks), section 6 (what bounds each regime), section 9 (definitions), phase 2.
 
-Chapter 5 said memory usually limits you, and chapter 2 counted FLOPs. Now you measure your machine's two limits and put them on one chart.
+Chapter 5 said memory usually limits you, and chapter 2 counted FLOPs. Now you measure the machine's two limits and put them on one chart.
 
 ## Peak compute and peak bandwidth
 
