@@ -4,26 +4,27 @@ Dec 16, 2026 @Rahul
 
 ## 1. Overview and success criteria
 
-TileXe is a tile-level kernel compiler for Intel Iris Xe that runs Qwen3-0.6B and Qwen3-1.7B on its own generated kernels, and compares them with matching Triton kernels running on NVIDIA Tensor Cores (free Kaggle T4).
+TileXe is a tile-level kernel compiler for Intel Iris Xe that runs Qwen3-0.6B on its own generated kernels. Matching Triton kernels, run in Triton's CPU interpreter, are the independent answer key. Everything runs on one laptop; Qwen3-1.7B is a stretch goal.
 
 **Four deliverables**
 
-1. **Kernel library:** the same kernels written in Triton (correctness locally, speed on a T4) and in hand-tuned OpenCL for Iris Xe.
-2. **Compiler:** a Python DSL with a tile IR, optimization passes, an OpenCL C backend and an autotuner.
+1. **Kernel library:** the same kernels written in Triton (checked in its CPU interpreter) and in hand-tuned OpenCL for Iris Xe.
+2. **Compiler:** a Python DSL with a tile IR, optimization passes and an OpenCL C backend, plus an optional autotuner.
 3. **Inference engine:** loads Qwen3 from Hugging Face, quantizes it, and generates text using TileXe kernels.
 4. **Benchmark and evaluation suite:** roofline, kernel, model and quality measurements with reproducible reports.
 
 **Goals**
 
-- Understand, by building, how tile-level programming maps to threads, sub-groups, shared memory and matrix hardware.
-- See one `tl.dot` become a Tensor Core `mma` instruction in Triton's own compiler output.
+- Understand, by building, how tile-level programming maps to work-items, sub-groups and shared memory on a GPU without matrix hardware.
+- Learn a real tile language (Triton) well enough to write reference kernels, then build your own.
 - Produce measured, reproducible numbers that go on a roofline model.
 
 **Non-goals**
 
-- Beating llama.cpp, OpenVINO or cuBLAS. The goal is to explain every gap with the roofline.
+- Beating llama.cpp or OpenVINO. The goal is to explain every gap with the roofline.
 - Training, fine-tuning or serving many users.
-- Running Triton on Iris Xe. Intel's backend does not list Iris Xe as supported, so Triton is used only for the interpreter and the T4.
+- Running Triton on Iris Xe. Intel's backend does not list Iris Xe as supported, so Triton is used only in its CPU interpreter.
+- NVIDIA GPUs, Tensor Cores and cloud notebooks. The project stays on one laptop.
 - Models above 2B parameters.
 
 **Success criteria (targets, to be revised after the phase 2 measurements)**
@@ -34,16 +35,15 @@ TileXe is a tile-level kernel compiler for Intel Iris Xe that runs Qwen3-0.6B an
 | 2 | Hand-written OpenCL matmul | ≥ 50% of measured fp32 peak (stretch 70%) | Roofline plot |
 | 3 | TileXe-generated matmul | ≥ 80% of the hand-written kernel | Kernel benchmark |
 | 4 | Qwen3-0.6B end to end | Logits match Hugging Face layer by layer | Layer-diff script |
-| 5 | Qwen3-1.7B int8 | Generates coherent text within the RAM budget | Perplexity + manual check |
+| 5 | Qwen3-0.6B int8 | Generates coherent text within the RAM budget | Perplexity + manual check |
 | 6 | Prefill throughput on Iris Xe | Faster than the PyTorch CPU path on the same weights | Model benchmark |
-| 7 | Triton on T4 | fp16 `tl.dot` faster than fp32 `tl.dot`, with `mma` visible in PTX | Kaggle benchmark + IR dump |
-| 8 | Reproducibility | Fresh clone to full report with documented commands | Re-run from scratch |
+| 7 | Reproducibility | Fresh clone to full report with documented commands | Re-run from scratch |
 
-**Name:** TileXe (tile programming on Intel Xe). The subtitle for the profile is: *a tile-based kernel compiler and LLM inference engine for Intel Iris Xe, benchmarked against Triton on Tensor Cores.*
+**Name:** TileXe (tile programming on Intel Xe). The subtitle for the profile is: *a tile-based kernel compiler and LLM inference engine for Intel Iris Xe.*
 
 ## 2. Hardware reality check and resource budgets
 
-Your laptop can run every stage except Tensor Core code, which needs a free cloud NVIDIA GPU. Memory bandwidth, not compute, will limit decoding.
+Your laptop runs every stage. Memory bandwidth, not compute, will limit decoding.
 
 | Resource | Your machine | Implication |
 | --- | --- | --- |
@@ -52,7 +52,6 @@ Your laptop can run every stage except Tensor Core code, which needs a free clou
 | RAM | 16 GB shared with the GPU, 8.1 GB free now | GPU buffers live in system RAM; plan for ≤ 6 GB peak |
 | Disk | 13 GB free | Strict budget below |
 | OS | Ubuntu 24.04 LTS | Kernel 6.8 satisfies the driver requirement |
-| NVIDIA GPU | None | Tensor Core work runs on a Kaggle T4 (about 30 GPU hours a week, 12-hour sessions) |
 
 **Theoretical peaks to measure against.** Xe-LP does 16 fp32 FLOP per EU per clock. At about 1.3 GHz and 96 EUs that is roughly 2 TFLOPS; treat this as a guess until the phase 2 micro-benchmarks give the real figure. Bandwidth is unknown until measured, and depends on whether your RAM runs in dual-channel mode (check with `sudo dmidecode -t memory`).
 
@@ -73,20 +72,20 @@ Both models share 28 layers, 16 query heads, 8 KV heads and head dimension 128 (
 | KV cache per token (fp16) | 112 KiB | 112 KiB |
 | KV cache at 2,048 tokens | \~235 MB | \~235 MB |
 
-The tied LM head is read on every generated token, so it is 18% of the 1.7B model's decode traffic. Quantize it too.
+The tied LM head is read on every generated token, so it is 26% of the 0.6B model's decode traffic (18% in 1.7B). Quantize it too.
 
-**Decode ceiling.** Tokens per second ≤ memory bandwidth ÷ bytes read per token. At the 26.5 GB/s that the source above measured on a similar laptop, 1.7B gives about 8 tokens/s in fp16, 15 in int8 and 27 in int4. Replace 26.5 with your measured bandwidth.
+**Decode ceiling.** Tokens per second ≤ memory bandwidth ÷ bytes read per token. At the 26.5 GB/s that the source above measured on a similar laptop, 0.6B gives about 22 tokens/s in fp16, 44 in int8 and 75 in int4 (1.7B: 8, 15 and 27). Replace 26.5 with your measured bandwidth.
 
 ### Memory budget (RAM)
 
 | Item | Budget |
 | --- | --- |
 | Operating system + desktop | \~2.5 GB |
-| Quantized weights (1.7B int8) | \~1.8 GB |
+| Quantized weights (0.6B int8) | \~0.6 GB (\~1.8 GB for the 1.7B stretch goal) |
 | KV cache + activations | \~0.5 GB |
 | Python + libraries | \~0.8 GB |
 | Weight conversion peak | Convert one tensor at a time; never hold two full copies |
-| Headroom | ≥ 2 GB; close the browser during 1.7B runs |
+| Headroom | ≥ 2 GB; close the browser if you try 1.7B |
 
 ### Disk budget (13 GB free)
 
@@ -94,7 +93,7 @@ The tied LM head is read on every generated token, so it is 18% of the 1.7B mode
 | --- | --- |
 | Python venv with CPU-only PyTorch, transformers, pyopencl, triton | 2–3 GB |
 | Qwen3-0.6B (bf16 safetensors) | \~1.2 GB |
-| Qwen3-1.7B (bf16 safetensors) | \~3.4 GB |
+| Qwen3-1.7B (bf16 safetensors, stretch goal only) | \~3.4 GB |
 | Quantized weight caches | \~2 GB |
 | Logs, plots, reports | < 0.5 GB |
 | Slack | ≥ 3 GB |
@@ -111,9 +110,9 @@ Install CPU-only PyTorch (`--index-url https://download.pytorch.org/whl/cpu`); t
 
 ## 3. System architecture
 
-*Diagram: One harness measures the engine, the compiler and the Triton reference (TileXe architecture · 3 paths, 1 harness)*
+*Diagram: One harness measures the engine and the compiler, with Triton as the answer key (TileXe architecture · 3 paths, 1 harness)*
 
-The model path feeds the engine, the compiler path produces the kernels the engine launches on Iris Xe, and the Triton path is a reference: the interpreter checks correctness on the laptop and a Kaggle T4 gives Tensor Core timings. All three write to one harness.
+The model path feeds the engine, the compiler path produces the kernels the engine launches on Iris Xe, and the Triton path is a reference: its CPU interpreter checks that each kernel gives the right answer. All three write to one harness.
 
 ### Module contracts
 
@@ -125,19 +124,19 @@ The model path feeds the engine, the compiler path produces the kernels the engi
 | Passes | Shape inference, folding, dead code removal, fusion, SLM placement, sub-group mapping, unrolling, DP4A selection | `run_passes(module, config)` | `tilexe/passes/` |
 | Backend | Emit OpenCL C, build with the driver, cache binaries by source hash and device | `compile(module) -> Kernel` | `tilexe/backend/opencl.py` |
 | Runtime | Device, buffers, command queue, events, profiling | `Device`, `Buffer`, `Kernel.launch` | `tilexe/runtime/` |
-| Tuner | Enumerate and time configurations, store the best per shape | `tune(kernel, shapes) -> Config` | `tilexe/tune/` |
+| Tuner (optional) | Enumerate and time configurations, store the best per shape | `tune(kernel, shapes) -> Config` | `tilexe/tune/` |
 | Engine | Qwen3 graph, KV cache, sampler, generation loop | `Engine.generate(prompt)` | `tilexe/engine/` |
-| Triton reference | The same kernels in Triton for the interpreter and the T4 | `triton_ref/*.py` | `triton_ref/` |
+| Triton reference | The same kernels in Triton, run in the interpreter | `triton_ref/*.py` | `triton_ref/` |
 | Harness | Benchmarks, reports, plots | `bench/*.py`, `eval/*.py` | `bench/`, `eval/` |
 
 ### Design decisions
 
 - **OpenCL through pyopencl, not SYCL or Level Zero.** The OpenCL runtime is a small package (`intel-opencl-icd`), exposes sub-groups, shared local memory and Intel's block-read extensions, and needs no multi-gigabyte toolkit. SYCL `joint_matrix` [has no fallback without matrix hardware](https://www.intel.com/content/www/us/en/docs/oneapi/optimization-guide-gpu/2024-2/programming-intel-xmx-using-sycl-joint-matrix.html), so it cannot run on Iris Xe.
-- **Python host, generated device code.** Python should be fast enough to drive about 480 kernel launches per token (about 230 after fusion). Launch overhead is measured in phase 2, and the saving from fusion in phase 11.
+- **Python host, generated device code.** Python should be fast enough to drive about 480 kernel launches per token (about 230 after fusion). Launch overhead is measured in phase 2, and the saving from fusion in phase 10.
 - **Weight-only quantization first (int8 weights, fp16 activations).** The kernel dequantizes in registers, which cuts memory traffic, the decode bottleneck. Int8 activations with DP4A are a prefill stretch goal.
 - **fp16 storage, fp32 accumulation** for every reduction and matmul by default.
 - **Static maximum context** (2,048 tokens) so the KV cache is allocated once.
-- **Triton kept separate from TileXe.** TileXe does not generate Triton; the Triton kernels are the independent reference for correctness and Tensor Core timing.
+- **Triton kept separate from TileXe.** TileXe does not generate Triton; the Triton kernels are the independent reference for correctness.
 
 ### One decode step
 
@@ -170,7 +169,6 @@ tilexe/
   triton_ref/            Triton versions of every kernel
   bench/                 probe, stream, peak_flops, roofline, kernels, model, compare
   eval/                  numerics, layer_diff, perplexity, generation_checks
-  notebooks/             kaggle_triton.ipynb (T4 run)
   results/               <date>_<git-sha>/ system_info.json, raw/*.json, plots/*.png
   tests/                 unit tests per kernel and per pass
 ```
@@ -194,16 +192,7 @@ export HF_HOME=$HOME/hf_cache               # keep model downloads in one deleta
 pip freeze > requirements.lock
 ```
 
-Verify in phase 1 that `import triton` and `TRITON_INTERPRET=1` run on the laptop without a GPU. If they do not, run the interpreter checks in a Kaggle CPU session instead.
-
-### Kaggle setup (Tensor Core runs)
-
-- Create a notebook, set the accelerator to **GPU T4 x2**, turn Internet on, and verify the phone number so GPUs are allowed.
-- Use one T4 only. Install the repository with `pip install git+<your repo url>` or upload `triton_ref/` as a dataset.
-- The T4 is a Turing GPU: use fp16 for `tl.dot`. It has no bf16 Tensor Core support and no TF32, so an fp32 `tl.dot` runs on CUDA cores. That makes the fp16-versus-fp32 comparison a clean Tensor Core experiment.
-- Datasheet figures to sanity-check against your own micro-benchmarks (approximate): about 8 TFLOPS fp32, about 65 TFLOPS fp16 Tensor Core, about 320 GB/s memory bandwidth.
-- Quota is about 30 GPU hours a week, so batch all T4 work into one or two sessions per milestone and stop idle sessions manually.
-- Download the JSON results and IR dumps from the notebook output into `results/`.
+Verify in phase 1 that `import triton` and `TRITON_INTERPRET=1` run on the laptop without a GPU. If they do not, check kernels against the PyTorch references alone; Triton is not on the critical path.
 
 ### Make targets
 
@@ -214,7 +203,7 @@ Verify in phase 1 that `import triton` and `TRITON_INTERPRET=1` run on the lapto
 | `make test` | Run all unit tests (kernels, passes, loader) |
 | `make bench-hw` | STREAM, peak FLOPS, roofline |
 | `make bench-kernels` | Every kernel at every benchmark shape |
-| `make bench-model` | Prefill and decode benchmarks for 0.6B and 1.7B |
+| `make bench-model` | Prefill and decode benchmarks for 0.6B (and 1.7B if you do the stretch goal) |
 | `make eval` | Numerics, layer diff, perplexity |
 | `make report` | Build plots and `report.md` from `results/` |
 
@@ -222,30 +211,29 @@ Verify in phase 1 that `import triton` and `TRITON_INTERPRET=1` run on the lapto
 
 - **Git:** one commit per working step; tag each phase exit (`phase-4-done`). Each result folder is named with the commit hash that produced it.
 - **Determinism:** fixed seeds (`numpy`, `torch`); inputs generated from a seeded generator, never from files.
-- **Versioning:** `requirements.lock` for the laptop; the Kaggle notebook prints `pip list` for the T4 run and saves it with the results.
+- **Versioning:** `requirements.lock` pins every package version.
 - **Result schema:** every raw measurement is JSON with `name`, `device`, `shape`, `dtype`, `config`, `samples_ms[]`, `median_ms`, `p95_ms`, `git_sha`, `timestamp`. Plots are generated only from these files.
 - **Testing:** each kernel has a test that compares against a PyTorch fp32 reference on at least one tile-aligned shape, one non-aligned shape and one edge case (size 1).
 - **Notes:** keep `docs/lessons.md` updated after each phase with what surprised you; it becomes the write-up later.
 
 ## 5. Phased execution plan
 
-Thirteen phases, each ending in a gate you can check. A phase starts when the phases it depends on have passed their gates. Phases 3, 6, 9 and 12 do not need the OpenCL kernel work, so you can interleave them for a change of task.
+Twelve phases, each ending in a gate you can check. A phase starts when the phases it depends on have passed their gates. Phases 3, 6 and 8 do not need the OpenCL kernel work, so you can interleave them for a change of task. Phase 11 (autotuning) is optional: the engine runs on default configurations without it.
 
 | # | Phase | Main deliverable | Exit gate | Depends on |
 | --- | --- | --- | --- | --- |
 | 1 | Probe and environment | `system_info.json`, working OpenCL vector add | Device listed, results correct, profiling events work | none |
 | 2 | Hardware limits | Measured bandwidth, peak FLOPS, launch overhead, roofline plot | Ceilings recorded for fp32, fp16 and int8 | 1 |
-| 3 | Triton reference kernels | Six kernels in `triton_ref/` | All pass in the interpreter | 1 |
+| 3 | Triton reference kernels | Eight kernels in `triton_ref/` | All pass in the interpreter | 1 |
 | 4 | OpenCL matmul and GEMV ladders | Eight matmul variants, four GEMV variants, GFLOPS chart | Best matmul ≥ 50% of measured fp32 peak | 2 |
 | 5 | Remaining OpenCL kernels | Norm, softmax, RoPE, attention, SwiGLU, embedding | All pass tolerance tests | 4 |
 | 6 | DSL, IR and runtime | End-to-end naive compile of three kernels | Vector add, softmax, matmul correct; IR prints | 1 |
 | 7 | Passes and codegen | Optimizing compiler with ablation switches | Generated matmul ≥ 80% of best hand-written | 4, 6 |
-| 8 | Autotuner | Config cache and heatmaps | Tuned beats default on ≥ 3 shapes | 7 |
-| 9 | Loader and quantizer | Packed 0.6B and 1.7B files | Peak RSS within budget; error report written | 1 |
-| 10 | Qwen3 forward pass | Layer-by-layer match with Hugging Face | Logits match; greedy output matches for 32 tokens | 5, 9 |
-| 11 | Engine, fusion, scheduling | Chat CLI, fused graph, hybrid test | 1.7B int8 chats coherently; launches per token reduced | 7, 8, 10 |
-| 12 | Triton on the T4 | Timings, IR dumps, annotated walkthrough | fp16 `tl.dot` faster than fp32; `mma` found in PTX | 3 |
-| 13 | Final benchmarks and report | `report.md`, plots, README, release tag | Every claim traces to a result file | 11, 12 |
+| 8 | Loader and quantizer | Packed 0.6B file | Peak RSS within budget; error report written | 1 |
+| 8 | Qwen3 forward pass | Layer-by-layer match with Hugging Face | Logits match; greedy output matches for 32 tokens | 5, 8 |
+| 9 | Engine, fusion, scheduling | Chat CLI, fused graph, hybrid test | 0.6B int8 chats coherently; launches per token reduced | 7, 9 |
+| 10 | Autotuner (optional) | Config cache and heatmaps | Tuned beats default on ≥ 3 shapes | 10 |
+| 11 | Final benchmarks and report | `report.md`, plots, README, release tag | Every claim traces to a result file | 10 (and 11 if done) |
 
 ### Phase 1: Probe and environment
 
@@ -319,15 +307,7 @@ Benchmark every variant on square sizes 256 to 2048 and on the model's real shap
 - [ ] A switch per pass, so benchmarks can show each pass's contribution.
 - [ ] Golden-file tests: IR before and after each pass for the matmul kernel.
 
-### Phase 8: Autotuner
-
-- [ ] **Search space:** tile sizes, work-group shape, sub-group size (only the sizes the device reports), unroll factor, SLM on or off, vector width.
-- [ ] **Pruning:** discard configurations that exceed SLM size or maximum work-group size, or break divisibility rules.
-- [ ] **Timing loop:** 3 warm-up runs, then at least 10 timed runs per configuration; random search with an early-stop budget, plus full grid for the matmul heatmap.
-- [ ] **Cache:** JSON keyed by kernel, shape, dtype, device and driver version.
-- [ ] **Plots:** a heatmap of GFLOPS over the two most influential parameters.
-
-### Phase 9: Loader and quantizer
+### Phase 8: Loader and quantizer
 
 - [ ] Download with `snapshot_download`, allowing only `config.json`, tokenizer files and `*.safetensors`.
 - [ ] Read the config; assert the architecture is Qwen3 and extract dimensions.
@@ -338,33 +318,34 @@ Benchmark every variant on square sizes 256 to 2048 and on the model's real shap
 - [ ] **Tokenizer:** `AutoTokenizer` with `apply_chat_template`, thinking mode off for the benchmark prompts.
 - [ ] **Error report:** per-layer relative error, max error and a histogram of scales.
 
-### Phase 10: Qwen3 forward pass
+### Phase 9: Qwen3 forward pass
 
 - [ ] First write a plain PyTorch implementation that reads the dequantized weights; compare it to Hugging Face to settle RoPE, QK-norm and grouped-query details.
 - [ ] Capture Hugging Face hidden states per layer on five fixed prompts with forward hooks.
 - [ ] Swap in TileXe or OpenCL kernels one operation at a time; after each swap run the layer diff (max absolute error and cosine similarity).
-- [ ] Order: 0.6B with one layer, then all 28 layers, then 1.7B.
+- [ ] Order: 0.6B with one layer, then all 28 layers. (The same code runs 1.7B, a stretch goal.)
 - [ ] **KV cache:** layout `[layer][kv_head][position][head_dim]` so attention reads are contiguous; fixed maximum of 2,048 positions.
 - [ ] Separate prefill and decode code paths.
 
-### Phase 11: Engine, fusion and scheduling
+### Phase 10: Engine, fusion and scheduling
 
 - [ ] Generation loop with greedy, temperature, top-k and top-p sampling, stop tokens and streamed output.
 - [ ] **Graph fusion:** merge Q, K, V projections into one matmul, gate and up into one, and fold SiLU, multiply and residual adds into epilogues. Record kernel launches per token before and after.
 - [ ] **Host overhead:** pre-bind kernel arguments, reuse buffers, enqueue without waiting, one `finish` per token.
 - [ ] **Hybrid test:** prefill on the GPU and decode on the CPU against decode on the GPU. The two share memory bandwidth, so the gain may be small; measure it and report the result either way.
-- [ ] Chat CLI: `python -m tilexe.engine.chat --model Qwen/Qwen3-1.7B --dtype int8`.
+- [ ] Chat CLI: `python -m tilexe.engine.chat --model Qwen/Qwen3-0.6B --dtype int8`.
 
-### Phase 12: Triton on the T4
+### Phase 11: Autotuner (optional)
 
-- [ ] Run the phase 3 kernels in fp16 on the T4 and check them against PyTorch on the GPU.
-- [ ] Time with `triton.testing.do_bench`; sweep block sizes with `@triton.autotune`.
-- [ ] Compare `tl.dot` in fp16 and fp32, and compare both with `torch.matmul` (cuBLAS).
-- [ ] **IR walkthrough:** dump every stage (`MLIR_ENABLE_DUMP=1`, or read the compiled kernel's `asm` entries for `ttir`, `ttgir`, `llir` and `ptx`); locate the layout attributes in the GPU-level IR and the `mma` instructions in the PTX; annotate them in `docs/triton_walkthrough.md`.
-- [ ] Measure the T4's own bandwidth and compute with micro-benchmarks and draw its roofline.
-- [ ] Save JSON results, `pip list` and the IR dumps to the results folder.
+Do this once the engine works. Until then every kernel runs on a sensible default configuration; afterwards, the tuned configurations replace the defaults and the phase 10 benchmarks are rerun.
 
-### Phase 13: Final benchmarks, evaluation and report
+- [ ] **Search space:** tile sizes, work-group shape, sub-group size (only the sizes the device reports), unroll factor, SLM on or off, vector width.
+- [ ] **Pruning:** discard configurations that exceed SLM size or maximum work-group size, or break divisibility rules.
+- [ ] **Timing loop:** 3 warm-up runs, then at least 10 timed runs per configuration; random search with an early-stop budget, plus full grid for the matmul heatmap.
+- [ ] **Cache:** JSON keyed by kernel, shape, dtype, device and driver version.
+- [ ] **Plots:** a heatmap of GFLOPS over the two most influential parameters.
+
+### Phase 12: Final benchmarks, evaluation and report
 
 - [ ] On a clean boot, plugged in, with the power profile fixed, run `make bench-hw bench-kernels bench-model eval`.
 - [ ] Run the baselines in section 9 on the same prompts.
@@ -395,7 +376,7 @@ Every kernel exists in three forms: a Triton reference, a hand-written OpenCL ve
 | Down projection | 3072 → 1024 | 6144 → 2048 | 1 |
 | LM head (tied embedding) | 1024 → 151,936 | 2048 → 151,936 | once per token |
 
-These follow from each model's `config.json` (16 query heads and 8 KV heads of dimension 128, so the query width is 2048 in both). The LM head alone moves 311M weights per token in the 1.7B model.
+These follow from each model's `config.json` (16 query heads and 8 KV heads of dimension 128, so the query width is 2048 in both). The LM head alone moves 156M weights per token in the 0.6B model (311M in 1.7B).
 
 **What bounds each regime.** With `M = 1`, a matmul does 2 FLOPs per weight read, which is 2 FLOP/byte for fp16 weights and 1 for int8, far below any ridge point: decode is bandwidth-bound and the metric is GB/s. At `M = 512`, each weight is reused 512 times, so prefill is compute-bound and the metric is GFLOPS.
 
@@ -442,7 +423,7 @@ Kernel launches cost host time, so the engine counts them. Unfused, one layer ne
 | Gate and up + SwiGLU | Two matmuls and the elementwise kernel | 2 |
 | Down projection + residual | Matmul, add | 1 |
 
-Per token that is about 480 launches unfused (28 layers × 17, plus embedding, final norm and LM head) against about 230 fused. Measure the real counts in phase 11 and report the time saved, not only the count.
+Per token that is about 480 launches unfused (28 layers × 17, plus embedding, final norm and LM head) against about 230 fused. Measure the real counts in phase 10 and report the time saved, not only the count.
 
 ## 7. TileXe compiler specification
 
@@ -517,8 +498,8 @@ Run in this order; each has a switch (`TILEXE_DISABLE_PASSES=fuse,slm`) so bench
 | 6 | Place memory | Decide which tiles go through SLM; insert barriers; avoid bank conflicts by padding | Race-free (checked by repeated runs and a deliberately broken version) |
 | 7 | Map sub-groups | Use block reads and shuffles for aligned accesses | Matches the hand-written v3 kernel's access pattern |
 | 8 | Unroll and vectorize | Unroll inner loops, widen loads | Register use stays under the budget |
-| 9 | Select instructions | Choose `dot_acc_sat` for int8 and fused multiply-add for floats | int8 results exact against reference |
-| 10 | Emit OpenCL C | Print deterministic source | Same IR gives byte-identical source |
+| 8 | Select instructions | Choose `dot_acc_sat` for int8 and fused multiply-add for floats | int8 results exact against reference |
+| 9 | Emit OpenCL C | Print deterministic source | Same IR gives byte-identical source |
 
 ### Code generation and caching
 
@@ -527,7 +508,7 @@ Run in this order; each has a switch (`TILEXE_DISABLE_PASSES=fuse,slm`) so bench
 - The driver compiles the source at first use. Binaries are cached on disk under a hash of source, build options, device name and driver version.
 - Debug switches: `TILEXE_DUMP_IR=1`, `TILEXE_DUMP_CL=1`, `TILEXE_NO_CACHE=1`, `TILEXE_DISABLE_PASSES=<list>`.
 
-### Autotuner
+### Autotuner (optional, phase 11)
 
 | Item | Specification |
 | --- | --- |
@@ -547,7 +528,7 @@ Run in this order; each has a switch (`TILEXE_DISABLE_PASSES=fuse,slm`) so bench
 
 ## 8. Model loading, quantization and the Qwen3 engine
 
-The engine loads `Qwen/Qwen3-0.6B` and `Qwen/Qwen3-1.7B` from the Hugging Face Hub, converts them once into a quantized `.tilexe` file, and then runs from that file. Batch size is 1 and the context is capped at 2,048 tokens.
+The engine loads `Qwen/Qwen3-0.6B` (and `Qwen/Qwen3-1.7B` for the stretch goal) from the Hugging Face Hub, converts them once into a quantized `.tilexe` file, and then runs from that file. Batch size is 1 and the context is capped at 2,048 tokens.
 
 ### Loading pipeline
 
@@ -564,7 +545,7 @@ Hugging Face tensor names to expect (weights are `[out, in]`): `model.embed_toke
 | Tensor | Stored as | Computed in | Reason |
 | --- | --- | --- | --- |
 | Linear weights | int8 + fp16 scale per group of 128 (or fp16 for the fp16 mode) | fp16 after dequantization in registers | Cuts memory traffic, the decode bottleneck |
-| Embedding and LM head (tied) | int8 + scales | Dequantized per row or tile | 311M weights in the 1.7B model, read every token |
+| Embedding and LM head (tied) | int8 + scales | Dequantized per row or tile | 156M weights in the 0.6B model, read every token |
 | Norm weights, Q/K-norm weights | fp32 | fp32 | Tiny, and sensitive to rounding |
 | Residual stream (hidden states) | fp32 | fp32 | Known risk: fp16 hidden states can overflow in some models; an fp16 residual is an experiment, not the default |
 | Matmul inputs (normed activations) | fp16 | fp16 multiply, fp32 accumulate | Halves activation traffic |
@@ -613,7 +594,7 @@ Inside `Attn`: project to Q, K, V; apply RMSNorm to every head vector of Q and K
 ### Engine interface
 
 ```python
-engine = Engine.from_file("qwen3-1.7b-int8.tilexe", device="xe", max_context=2048)
+engine = Engine.from_file("qwen3-0.6b-int8.tilexe", device="xe", max_context=2048)
 for piece in engine.generate(messages, max_new_tokens=128, sampling=Greedy()):
     print(piece, end="", flush=True)
 print(engine.stats)   # ttft_ms, prefill_tok_s, decode_tok_s, peak_rss_mb, launches_per_token
@@ -627,7 +608,7 @@ Every number in the project comes from one protocol, one result schema and one s
 
 | Metric | Definition | Used for |
 | --- | --- | --- |
-| Kernel time | Device time from OpenCL profiling events (`end - start`), or `triton.testing.do_bench` on the T4 | All kernel results |
+| Kernel time | Device time from OpenCL profiling events (`end - start`) | All kernel results |
 | GFLOPS | `2·M·N·K / time` for matmul; analytic FLOP count per kernel otherwise | Compute-bound kernels |
 | GB/s | Bytes read plus bytes written under a stated model, divided by time. Model written next to each kernel (for GEMV: weight bytes + scale bytes + vector bytes) | Bandwidth-bound kernels |
 | Roofline fraction | Achieved GFLOPS or GB/s divided by the measured ceiling for that dtype | Every kernel |
@@ -664,15 +645,13 @@ Every number in the project comes from one protocol, one result schema and one s
 
 | Group | What is measured | Variants and shapes | Baselines |
 | --- | --- | --- | --- |
-| B1 Hardware limits | Bandwidth by buffer size; peak GFLOPS for fp32, fp16, int32, int8 dot; empty-kernel latency; SLM bandwidth; sustained clock and temperature | 1 MB to 512 MB buffers; work-group sizes sweep | Datasheet figures (Iris Xe, T4) |
-| B2 Matmul | GFLOPS and roofline fraction | Square 256 to 2048; model shapes from section 6 at `M` = 32, 128, 512; v0 to v7, TileXe default, TileXe tuned | PyTorch CPU (fp32), best hand-written kernel |
+| B1 Hardware limits | Bandwidth by buffer size; peak GFLOPS for fp32, fp16, int32, int8 dot; empty-kernel latency; SLM bandwidth; sustained clock and temperature | 1 MB to 512 MB buffers; work-group sizes sweep | Datasheet figures (Iris Xe) |
+| B2 Matmul | GFLOPS and roofline fraction | Square 256 to 2048; model shapes from section 6 at `M` = 32, 128, 512; v0 to v7, TileXe default, TileXe tuned (if phase 11 is done) | PyTorch CPU (fp32), best hand-written kernel |
 | B3 GEMV | GB/s and roofline fraction | Model shapes at `M` = 1; fp16 and int8; four GEMV variants, TileXe | PyTorch CPU, STREAM ceiling |
 | B4 Other kernels | GB/s | RMSNorm, softmax, RoPE, SwiGLU, embedding at hidden sizes 1024 and 2048; attention at context 128, 512, 1024, 2048 | PyTorch CPU, hand-written |
-| B5 Compiler | Compile time; pass ablation (each pass off in turn); fused versus unfused; tuned versus default; cold versus cached start | Matmul and attention kernels | Hand-written OpenCL |
-| B6 Model | TTFT, prefill and decode tokens/s, inter-token latency, peak RSS, launches per token | 0.6B and 1.7B; fp16 and int8; Iris Xe and CPU; prompts of 32, 128, 512, 1,024 tokens; 128 new tokens | llama.cpp (see below), PyTorch CPU |
-| B7 Model ablations | Effect of fusion, autotuning, int8 versus fp16, GPU versus CPU decode | 1.7B, one factor at a time | Full configuration |
-| B8 Triton on T4 | Time and TFLOPS for matmul; GB/s for softmax, RMSNorm, attention; block-size sweep; fp16 versus fp32 `tl.dot` | Square 512 to 4096; model shapes | `torch.matmul` (cuBLAS), PyTorch eager |
-| B9 Cross-hardware | Roofline fraction for the same kernels on Iris Xe and on the T4 | Matmul, GEMV, softmax | Each device's own ceiling |
+| B5 Compiler | Compile time; pass ablation (each pass off in turn); fused versus unfused; tuned versus default (if phase 11 is done); cold versus cached start | Matmul and attention kernels | Hand-written OpenCL |
+| B6 Model | TTFT, prefill and decode tokens/s, inter-token latency, peak RSS, launches per token | 0.6B (and 1.7B if the stretch goal is done); fp16 and int8; Iris Xe and CPU; prompts of 32, 128, 512, 1,024 tokens; 128 new tokens | llama.cpp (see below), PyTorch CPU |
+| B7 Model ablations | Effect of fusion, autotuning (if done), int8 versus fp16, GPU versus CPU decode | 0.6B, one factor at a time | Full configuration |
 
 **Model baselines.** Run llama.cpp on the same machine with a GGUF of the same model at F16 and Q8\_0 (the closest match to int8 weights), using its CPU build and its Vulkan build; add the SYCL or OpenVINO build if time allows. Use the same prompts and 128 new tokens, and measure with `llama-bench` plus one end-to-end run. State the quantization difference next to every comparison: Q8\_0 uses block size 32, TileXe uses group size 128. Add Hugging Face `transformers` on the CPU as the naive reference.
 
@@ -685,14 +664,11 @@ Every number in the project comes from one protocol, one result schema and one s
 | F3 | GEMV: GB/s per variant against the STREAM ceiling | B3 |
 | F4 | Every kernel placed on the roofline | B2 to B4 |
 | F5 | Pass ablation: matmul GFLOPS with each pass disabled | B5 |
-| F6 | Autotuner heatmap over two parameters | B5 |
+| F6 | Autotuner heatmap over two parameters (if phase 11 is done) | B5 |
 | F7 | Prefill and decode tokens/s: TileXe versus baselines | B6 |
 | F8 | Inter-token latency distribution | B6 |
 | F9 | Launches per token and time per token, fused versus unfused | B7 |
 | F10 | Model ablations as a waterfall from the baseline engine to the full configuration | B7 |
-| F11 | T4: `tl.dot` fp16 versus fp32 versus cuBLAS | B8 |
-| F12 | T4 roofline | B8 |
-| F13 | Roofline fraction, Iris Xe versus T4 | B9 |
 
 ### Reporting template (one per benchmark group)
 
@@ -708,7 +684,6 @@ Setup (machine state, versions, command) · raw file path · summary table (medi
 | JIT and cache effects | Separate cold start from steady state; clear the kernel cache for compile-time tests only |
 | Python overhead in small kernels | Report device time and wall time separately; B1 measures launch overhead |
 | Unequal quantization in baselines | State the difference beside each comparison; also compare logit error |
-| Free-tier T4 sharing | Repeat T4 runs in two separate sessions and report both |
 | Selective reporting | All raw files are kept; the report lists every configuration run, including the ones that lost |
 
 ## 10. Evaluation: correctness, accuracy and quality
@@ -722,9 +697,9 @@ Speed is reported only for code that is correct, and correctness is checked at s
 | 1 Kernel | Output against a PyTorch fp32 reference | `pytest`, `tests/kernels/` | Every change |
 | 2 Compiler pass | Golden IR before and after each pass; output equal with each pass disabled in turn | `pytest`, `tests/passes/` | Every change to a pass |
 | 3 Differential | TileXe kernel against the hand-written OpenCL kernel against PyTorch, on the same inputs | `eval/differential.py` | Before each benchmark |
-| 4 Layer | Hidden states per layer against Hugging Face fp32 | `eval/layer_diff.py` | Phase 10 and after any kernel swap |
-| 5 End to end | Logits, top-1 tokens, greedy generations against Hugging Face | `eval/generation_checks.py` | Phase 10, 11 and 13 |
-| 6 Quality | Perplexity and a fixed prompt set | `eval/perplexity.py`, `eval/prompt_set.py` | Phase 13 and each new quantization mode |
+| 4 Layer | Hidden states per layer against Hugging Face fp32 | `eval/layer_diff.py` | Phase 9 and after any kernel swap |
+| 5 End to end | Logits, top-1 tokens, greedy generations against Hugging Face | `eval/generation_checks.py` | Phases 9, 10 and 12 |
+| 6 Quality | Perplexity and a fixed prompt set | `eval/perplexity.py`, `eval/prompt_set.py` | Phase 12 and each new quantization mode |
 
 ### Numerical tolerances per kernel
 
@@ -791,8 +766,8 @@ If the fp32-residual design in section 8 is changed to an fp16 residual stream, 
 - Why is single-token decode limited by memory bandwidth, and how does that follow from the roofline?
 - What is a sub-group, what does a sub-group reduction replace, and how does tile size change SLM use?
 - What does a tile-level language hide from you, and what does it cost when the compiler guesses wrong?
-- How does one `tl.dot` become an `mma` instruction, and what takes its place on hardware without matrix units?
-- Why does quantizing the LM head matter for a 1.7B model?
+- What takes the place of a matrix-multiply unit on hardware that has none, and what does that cost?
+- Why does quantizing the LM head matter for the 0.6B model?
 - What changed between your hand-written matmul variants, and which change gave the largest gain on your own roofline?
 
 ## 11. Risks, fallbacks and decision gates
@@ -806,17 +781,16 @@ The likeliest problems are thermal noise, the compiler growing past its scope, a
 | 1 | OpenCL does not list the Iris Xe | Medium | `clinfo` shows no GPU in phase 1 | Check the `render` group, kernel version and `intel-opencl-icd`; try Intel's graphics PPA; if still absent, use `pocl` (OpenCL on the CPU) so compiler work continues, and mark GPU results as pending |
 | 2 | Matmul far below the expected fraction of peak | Medium | Best hand-written variant under 30% of measured fp32 peak | Check sub-group size, SLM bank conflicts and register pressure one at a time; if the ceiling is real, lower the target and let the roofline explain it |
 | 3 | Thermal throttling and noisy timings on a 15 W laptop chip | High | Coefficient of variation above 5%; GPU clock falling during runs | Cool-down between runs, shorter bursts, a hard surface or stand, report sustained and burst numbers separately |
-| 4 | Out of memory while loading the 1.7B model | Medium | Peak RSS above 6 GB; swap in use | Convert one tensor at a time, memory-map files, use int8 or int4, close the browser; make 0.6B the main development model and use 1.7B for final runs |
+| 4 | Out of memory while loading a model (most likely the 1.7B stretch goal) | Low | Peak RSS above 6 GB; swap in use | Convert one tensor at a time, memory-map files, use int8 or int4, close the browser; stay on 0.6B |
 | 5 | Disk fills up | Medium | Under 3 GB free | Delete the Hugging Face cache after conversion, keep one large model at a time, skip full oneAPI and the triton-cpu build |
 | 6 | fp16 overflow or `NaN` in activations | Medium | `inf` or `NaN` in the layer diff or the per-layer maximum log | Keep the residual stream and norms in fp32 (the default); check bf16 to fp16 conversion range |
-| 7 | `import triton` or the interpreter fails without a GPU | Low | Phase 1 check fails | Run the interpreter checks in a Kaggle CPU session; use the PyTorch references locally |
-| 8 | Kaggle GPU quota or availability problem | Medium | No T4 offered, or quota used up | Batch T4 work into one or two sessions; make the notebook idempotent and save outputs each step; use Google Colab's free T4 as a backup |
-| 9 | Compiler scope creep | High | Phase 7 running well past plan; passes not on the matmul critical path | Obey the scope limits in section 7; finish the vertical slice (matmul, softmax, RMSNorm) first; any kernel the compiler cannot yet produce stays hand-written in the engine, and the report says so |
-| 10 | Decode on Iris Xe is no faster than the CPU | High | B6 results; similar laptops showed 0.77–1.18x CPU decode speed in an outside benchmark | Report it as the memory-bandwidth finding it is, explain it with the roofline, show the hybrid test, and put the emphasis on prefill |
-| 11 | A baseline will not build (llama.cpp Vulkan, SYCL, OpenVINO) | Medium | Build errors in phase 13 | Use CPU and Vulkan builds only, or prebuilt releases; list baselines that were not run; never quote numbers that were not measured here |
-| 12 | Driver or kernel update changes performance mid-project | Low | `system_info.json` differs between runs | Pin versions, avoid `apt upgrade` during benchmark phases, rerun affected results |
-| 13 | GPU hang or driver reset on a long kernel | Medium | `dmesg` shows an `i915` hang message | Split large dispatches, keep each launch short, reduce register pressure, record the offending configuration in the tuner as invalid |
-| 14 | Shared-memory race bugs in SLM code | Medium | Results change between runs | Run each kernel 100 times and compare; test with a barrier removed to confirm the test catches it; keep the hand-written version as an oracle |
+| 7 | `import triton` or the interpreter fails without a GPU | Low | Phase 1 check fails | Check kernels against the PyTorch references alone; Triton is not on the critical path |
+| 8 | Compiler scope creep | High | Phase 7 running well past plan; passes not on the matmul critical path | Obey the scope limits in section 7; finish the vertical slice (matmul, softmax, RMSNorm) first; any kernel the compiler cannot yet produce stays hand-written in the engine, and the report says so |
+| 9 | Decode on Iris Xe is no faster than the CPU | High | B6 results; similar laptops showed 0.77–1.18x CPU decode speed in an outside benchmark | Report it as the memory-bandwidth finding it is, explain it with the roofline, show the hybrid test, and put the emphasis on prefill |
+| 10 | A baseline will not build (llama.cpp Vulkan, SYCL, OpenVINO) | Medium | Build errors in phase 12 | Use CPU and Vulkan builds only, or prebuilt releases; list baselines that were not run; never quote numbers that were not measured here |
+| 11 | Driver or kernel update changes performance mid-project | Low | `system_info.json` differs between runs | Pin versions, avoid `apt upgrade` during benchmark phases, rerun affected results |
+| 12 | GPU hang or driver reset on a long kernel | Medium | `dmesg` shows an `i915` hang message | Split large dispatches, keep each launch short, reduce register pressure, record the offending configuration in the tuner as invalid |
+| 13 | Shared-memory race bugs in SLM code | Medium | Results change between runs | Run each kernel 100 times and compare; test with a barrier removed to confirm the test catches it; keep the hand-written version as an oracle |
 
 ### Decision gates
 
@@ -824,11 +798,9 @@ The likeliest problems are thermal noise, the compiler growing past its scope, a
 | --- | --- | --- | --- | --- |
 | G1 | 1 | Does OpenCL see the Iris Xe and run a kernel? | Continue | Fix the driver, or continue on `pocl` and defer GPU numbers |
 | G2 | 2 | Are bandwidth and compute ceilings measured with coefficient of variation under 5%? | Continue | Fix the noise sources in section 9 before measuring anything else |
-| G3 | 4 | Is the best matmul at least 30% of measured fp32 peak? | Build the compiler (phases 6 to 8) | Investigate first; a compiler targeting a poorly understood kernel has nothing to match |
-| G4 | 7 | Is the generated matmul at least 60% of hand-written? | Continue to tuning | Freeze the compiler as a prototype, use hand-written kernels in the engine and report the measured gap |
-| G5 | 9 | Does the 1.7B int8 file convert and load under 6 GB peak RSS? | Continue with 1.7B | Use 0.6B as the main model, try int4 for 1.7B |
-| G6 | 10 | Do hidden states match Hugging Face within the section 10 targets? | Start performance work | Fix correctness first; no speed numbers until it passes |
-| G7 | 12 | Is a T4 available, and is `mma` visible in the PTX? | Finish the walkthrough | Use Colab's T4; if `mma` is absent, check that the dot inputs are fp16 and the shapes are large enough |
+| G3 | 4 | Is the best matmul at least 30% of measured fp32 peak? | Build the compiler (phases 6 and 7) | Investigate first; a compiler targeting a poorly understood kernel has nothing to match |
+| G4 | 7 | Is the generated matmul at least 60% of hand-written? | Continue to the model phases | Freeze the compiler as a prototype, use hand-written kernels in the engine and report the measured gap |
+| G5 | 9 | Do hidden states match Hugging Face within the section 10 targets? | Start performance work | Fix correctness first; no speed numbers until it passes |
 
 ## 12. Deliverables, documentation and portfolio packaging
 
@@ -841,11 +813,9 @@ The project is done when a stranger can clone the repository, reproduce the repo
 - [ ] **`docs/architecture.md`:** the section 3 diagram and module contracts, updated to what was built.
 - [ ] **`docs/kernel_specs.md`:** one entry per kernel from the section 6 template.
 - [ ] **`docs/compiler.md`:** DSL rules, IR reference, pass list with before-and-after IR for the matmul kernel.
-- [ ] **`docs/triton_walkthrough.md`:** annotated IR stages from a Triton `tl.dot` to the `mma` instruction.
-- [ ] **`docs/benchmarks.md` and `report.md`:** all benchmark groups, figures F1 to F13, interpretation paragraphs, threats to validity.
+- [ ] **`docs/benchmarks.md` and `report.md`:** all benchmark groups, figures F1 to F10, interpretation paragraphs, threats to validity.
 - [ ] **`docs/lessons.md`:** what surprised you in each phase.
 - [ ] **Results archive:** raw JSON, `system_info.json`, IR dumps and logs for the reported run.
-- [ ] **Kaggle notebook** that reproduces the T4 results from the repository.
 - [ ] **Demo:** a short terminal recording of the chat CLI generating text on Iris Xe, with the stats line visible.
 - [ ] **Write-up:** a blog-style article (about 1,500 to 2,500 words) built from `lessons.md` and the report.
 
@@ -855,7 +825,7 @@ The project is done when a stranger can clone the repository, reproduce the repo
 2. What it is and what it is not (non-goals from section 1).
 3. Quick start: install, probe, run the chat CLI.
 4. Architecture diagram and a table of modules.
-5. Results: three headline figures (matmul ladder, model speed versus baselines, T4 fp16 versus fp32), each with one sentence of interpretation and a link to the raw files.
+5. Results: three headline figures (matmul ladder, model speed versus baselines, compiler pass ablation), each with one sentence of interpretation and a link to the raw files.
 6. How to reproduce: the `make` targets and expected run times.
 7. Compiler tour: one kernel from DSL to IR to OpenCL, side by side.
 8. Limitations and honest comparisons (including where a baseline won).
@@ -865,30 +835,30 @@ The project is done when a stranger can clone the repository, reproduce the repo
 
 - Quote only numbers from your own result files, with the hardware and commit named.
 - Say "on an i7-1355U with Iris Xe" every time; never imply datacenter-GPU performance.
-- Do not compare Iris Xe and the T4 on raw speed; compare roofline fractions.
 - State quantization differences beside every baseline comparison.
 - Credit Triton, the Qwen team, Hugging Face and llama.cpp, and check the model licenses on the Hub before redistributing weights; distribute conversion scripts, not converted files.
 
 ### Profile text (fill the brackets from your results only)
 
-> **TileXe** — a tile-based kernel compiler and LLM inference engine for Intel Iris Xe. Designed a Python tile DSL with an IR, \[N\] optimization passes (fusion, SLM placement, sub-group mapping, DP4A selection) and an OpenCL backend with an autotuner; the generated matmul reaches \[X\]% of the hand-written kernel and \[Y\]% of the measured fp32 peak. Ran Qwen3-1.7B in int8 end to end on an integrated GPU (\[P\] tokens/s prefill, \[D\] tokens/s decode) and validated it against Hugging Face (top-1 agreement \[A\]%, perplexity within \[B\]%). Built Triton reference kernels and traced `tl.dot` to Tensor Core `mma` instructions on a T4 (\[R\]x faster than fp32 `tl.dot`).
+> **TileXe** — a tile-based kernel compiler and LLM inference engine for Intel Iris Xe. Designed a Python tile DSL with an IR, \[N\] optimization passes (fusion, SLM placement, sub-group mapping, DP4A selection) and an OpenCL backend; the generated matmul reaches \[X\]% of the hand-written kernel and \[Y\]% of the measured fp32 peak. Ran Qwen3-0.6B in int8 end to end on an integrated GPU (\[P\] tokens/s prefill, \[D\] tokens/s decode) and validated it against Hugging Face (top-1 agreement \[A\]%, perplexity within \[B\]%). Checked every kernel against independent Triton reference kernels.
 
-One-line version: *Tile-level GPU kernel compiler for Intel integrated graphics, benchmarked against Triton on Tensor Cores, running Qwen3 end to end.*
+One-line version: *Tile-level GPU kernel compiler for Intel integrated graphics, running Qwen3 end to end.*
 
-### Stretch goals (only after the gate for phase 13 passes)
+### Stretch goals (only after the gate for phase 12 passes)
 
 | Priority | Goal | Why it is worth doing |
 | --- | --- | --- |
-| 1 | Int8 activations with `dot_acc_sat` for prefill | Uses the only matrix-like instruction Iris Xe has |
-| 2 | Int4 weights | Raises the decode ceiling; adds an accuracy trade-off to evaluate |
-| 3 | Tile-interleaved weight repacking | Tests whether layout, not tile size, limits matmul |
-| 4 | GPU-side sampling | Removes the per-token logits read-back |
-| 5 | A second backend (for example SPIR-V through Vulkan) | Shows the IR is retargetable |
-| 6 | Build triton-cpu and compare its AVX2 output with the CPU baseline | A second real tile compiler to study; needs about 10 GB free disk |
+| 1 | Qwen3-1.7B | The same code on a model three times larger; it must convert and load under 6 GB peak RSS, otherwise try int4 |
+| 2 | Int8 activations with `dot_acc_sat` for prefill | Uses the only matrix-like instruction Iris Xe has |
+| 3 | Int4 weights | Raises the decode ceiling; adds an accuracy trade-off to evaluate |
+| 4 | Tile-interleaved weight repacking | Tests whether layout, not tile size, limits matmul |
+| 5 | GPU-side sampling | Removes the per-token logits read-back |
+| 6 | A second backend (for example SPIR-V through Vulkan) | Shows the IR is retargetable |
+| 7 | Build triton-cpu and compare its AVX2 output with the CPU baseline | A second real tile compiler to study; needs about 10 GB free disk |
 
 ### Definition of done
 
-All thirteen phase gates passed; success criteria 1 to 8 in section 1 each marked met, or not met with the measured reason; `make env test bench-smoke` passes on a fresh clone; the report builds from the archived results; the README is complete.
+All required phase gates passed (phase 11 is optional); success criteria 1 to 7 in section 1 each marked met, or not met with the measured reason; `make env test bench-smoke` passes on a fresh clone; the report builds from the archived results; the README is complete.
 
 ## 13. Glossary, assumptions and sources
 
@@ -915,8 +885,7 @@ All thirteen phase gates passed; success criteria 1 to 8 in section 1 each marke
 | Compiler | Layout | The mapping from tile elements to work-items and registers |
 | Compiler | JIT, autotuning | Compile at first use; search configurations by timing them |
 | Compiler | Ablation | Switching one optimization off to measure its contribution |
-| Compiler | TTIR, TTGIR | Triton's tile-level IR, and its GPU-level IR with layouts, before LLVM IR and PTX |
-| Hardware | Tensor Core, `mma` | NVIDIA's matrix-multiply unit and its instruction; targeted by Triton's `tl.dot` |
+| Hardware | Tensor Core | NVIDIA's matrix-multiply unit; Iris Xe has none, which is why TileXe uses register-blocked FMA |
 | Hardware | XMX | Intel's matrix unit on Arc and data-centre GPUs; not present on Iris Xe |
 | Hardware | DP4A | Four int8 multiplies accumulated into an int32 in one instruction |
 | Hardware | AVX2, AVX-VNNI | Your CPU's vector and int8 dot-product instructions (used for the CPU baseline) |
@@ -929,7 +898,7 @@ All thirteen phase gates passed; success criteria 1 to 8 in section 1 each marke
 | LLM | Weight-only quantization | Storing weights as int8 or int4 with scales and computing in higher precision |
 | LLM | Perplexity, KL divergence | Language-model quality score; distance between two next-token distributions |
 | Tools | `pyopencl`, `clinfo`, `intel_gpu_top` | Python OpenCL bindings; device query; Intel GPU monitor |
-| Tools | `TRITON_INTERPRET`, `MLIR_ENABLE_DUMP` | Run Triton kernels on the CPU in Python; dump the IR before every compiler pass |
+| Tools | `TRITON_INTERPRET` | Run Triton kernels on the CPU in Python |
 
 ### Assumptions to verify in phase 1
 
@@ -938,10 +907,9 @@ These came from documentation, other laptops or general knowledge, not from your
 - Your driver exposes OpenCL on the Iris Xe with `cl_khr_integer_dot_product`, `cl_intel_subgroups` and `cl_khr_fp16`, and the EU count and clock are what section 2 assumes (96 EUs, about 1.3 GHz).
 - `pip install triton` imports and the interpreter runs on a machine without a GPU.
 - `pyopencl` installs cleanly against the system OpenCL loader.
-- The T4 datasheet figures in section 4 and the model file sizes in section 2 (estimates from parameter counts).
+- The model file sizes in section 2 (estimates from parameter counts).
 - The tensor names in section 8 and the `enable_thinking` option of the Qwen3 chat template (check the files and template you download).
 - Your RAM's channel configuration, which sets the decode ceiling.
-- Kaggle's current free GPU offer (the quota and hardware have changed during 2026).
 
 ### Sources opened while preparing this plan
 
@@ -960,6 +928,5 @@ These came from documentation, other laptops or general knowledge, not from your
 - [OpenCL `cl_intel_subgroups` extension](https://registry.khronos.org/OpenCL/extensions/intel/cl_intel_subgroups.html) and the [Intel SGEMM sample article](https://www.codeproject.com/Articles/994769/SGEMM-for-Intel-Processor-Graphics)
 - [llama.cpp SYCL backend notes](https://raw.githubusercontent.com/ggml-org/llama.cpp/HEAD/docs/backend/SYCL.md)
 - [NVIDIA cuTile Python quickstart](https://docs.nvidia.com/cuda/cutile-python/quickstart.html) and [Warp tile programming](https://nvidia.github.io/warp/stable/user_guide/tiles.html): for how other tile models are designed (cuTile does not support the T4)
-- [Kaggle free GPU limits summary](https://fastero.com/blog/kaggle-notebooks)
 
 As of 16 December 2026.
