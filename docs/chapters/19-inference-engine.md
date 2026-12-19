@@ -16,9 +16,9 @@ Sampling options: greedy (tests), and temperature, top-k, top-p (chat). Stream e
 At decode, each token needs hundreds of tiny kernel launches. Python and the driver add a little time to each. Four fixes:
 
 1. **Fuse the graph** using chapter 13's fusion plan. Count launches per token before and after, and report the **time saved**, not only the count.
-2. **Pre-bind kernel arguments** so each launch does less work.
+2. **Pre-bind kernel arguments:** set each kernel's buffers once with `set_args`, instead of passing them again on every launch.
 3. **Reuse buffers** instead of allocating new ones.
-4. **Don't wait after each kernel.** Queue them all, and wait once per token (`finish`).
+4. **Don't wait after each kernel.** Queue them all, and wait once per token with `queue.finish()`, which waits for everything queued so far.
 
 ![Don't wait after each kernel: queue them, wait once per token](diagrams/19-host-overhead.drawio.svg)
 

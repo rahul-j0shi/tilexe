@@ -13,7 +13,13 @@ You have kernels and a compiler. Now you need the model's actual weights, in a f
 - tokenizer files,
 - `*.safetensors`: the weights. **Safetensors** is a simple file format: a small header listing each tensor's name, shape and position, then the raw numbers.
 
-`snapshot_download` fetches only the files you list.
+`snapshot_download` fetches only the files you list:
+
+```python
+from huggingface_hub import snapshot_download
+folder = snapshot_download("Qwen/Qwen3-0.6B",
+                           allow_patterns=["*.json", "*.safetensors", "tokenizer*"])
+```
 
 ## Memory budget
 
@@ -21,6 +27,18 @@ Your laptop has 16 GB of RAM, shared with the GPU and the desktop. The 1.7B mode
 
 1. Open the safetensors file with **memory mapping**: the operating system lets you treat the file as if it were in memory, but only reads the parts you touch.
 2. Process **one tensor at a time**: read it, convert it, write it out, let it go.
+
+![Memory mapping: the file looks like it's in memory, but only touched parts are read](diagrams/17-memory-mapping.drawio.svg)
+
+The safetensors library does the memory mapping for you:
+
+```python
+from safetensors import safe_open
+with safe_open(path, framework="pt") as f:      # nothing is read yet
+    for name in f.keys():
+        w = f.get_tensor(name)                   # reads just this tensor
+        ...                                      # convert, write out, then drop w
+```
 
 Keep peak memory under ~6 GB. Close the browser for the 1.7B runs.
 

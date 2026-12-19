@@ -8,7 +8,18 @@ One full run of the model from tokens to logits is a **forward pass**. You know 
 ## Incremental validation strategy
 
 1. **Write it in plain PyTorch first**, using your dequantized weights. Compare with Hugging Face's own implementation. This settles the tricky details (RoPE, QK-norm, how 16 query heads share 8 KV heads) before any GPU code is involved.
-2. **Record the reference.** Run Hugging Face on five fixed prompts and capture every layer's hidden state with **forward hooks** (small callbacks that save a layer's output as it runs).
+2. **Record the reference.** Run Hugging Face on five fixed prompts and capture every layer's hidden state with **forward hooks** (small callbacks that save a layer's output as it runs):
+
+   ```python
+   saved = {}
+   def keep(i):
+       def hook(module, inputs, output):
+           out = output[0] if isinstance(output, tuple) else output
+           saved[i] = out.detach().clone()
+       return hook
+   for i, layer in enumerate(model.model.layers):
+       layer.register_forward_hook(keep(i))
+   ```
 3. **Swap in your kernels one operation at a time.** After each swap, run the **layer diff**: compare every layer's hidden state with the reference.
 4. **Grow slowly:** 0.6B with one layer → all 28 layers → 1.7B.
 
@@ -19,11 +30,11 @@ If a diff gets worse after a swap, you know exactly which kernel caused it.
 ## Comparison metrics
 
 - **Max absolute error:** the biggest single difference.
-- **Cosine similarity:** whether two vectors point the same way, from −1 to 1. Targets: ≥ 0.9999 in fp16 mode, ≥ 0.999 with int8 weights.
+- **Cosine similarity:** whether two vectors point the same way, from −1 to 1: `dot(a, b) ÷ (length(a) × length(b))`. 1 means identical direction. Targets: ≥ 0.9999 in fp16 mode, ≥ 0.999 with int8 weights.
 
 ## Prefill and decode paths
 
-- **Prefill:** the prompt in chunks of 128 or 512 tokens, using matmul and prefill attention. Only the last position's logits are needed.
+- **Prefill:** the prompt in chunks of 128 or 512 tokens (chunks keep the temporary buffers a fixed, small size), using matmul and prefill attention. Only the last position's logits are needed.
 - **Decode:** one token per step, using GEMV and decode attention. At most one wait per token, to read back the logits for sampling.
 
 ## KV cache layout
