@@ -41,7 +41,7 @@ The likeliest surprise: **decode on Iris Xe may be no faster than the CPU.** Tha
 1. On a clean boot, plugged in, fixed power profile: `make bench-hw bench-kernels bench-model eval`. Each `make` target is a short name for one step, set up in the repo's `Makefile` (the target list is in blueprint section 4).
 2. Run the baselines from chapter 21 on the same prompts.
 3. `make report` builds `report.md` and every chart from the raw files.
-4. Package it: `pip install -e .` gives the `tilexe` command; write `docs/install.md` (every step from a fresh Ubuntu 24.04) and `docs/troubleshooting.md`; choose a license and add `CONTRIBUTING.md`.
+4. Package it: `pip install -e .` gives the `tilexe` command; write `docs/install.md` (every step from a fresh Ubuntu 24.04) and `docs/troubleshooting.md`; add `CONTRIBUTING.md` (the MIT `LICENSE` is already in the repo).
 5. Run the **clean-account install test**: make a new user account on the laptop (or borrow a second Iris Xe laptop), follow `docs/install.md` word for word, then run `tilexe doctor`, `tilexe convert`, `tilexe chat` and `tilexe bench --quick`. Every step that needed something not written down is a fix to the docs.
 6. Write the README, record a short terminal demo of the chat, and finish `docs/lessons.md`.
 7. Tag `v1.0` and archive the results.

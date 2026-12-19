@@ -832,7 +832,7 @@ The project is done when a stranger with a similar laptop can clone the reposito
 ### Deliverables checklist
 
 - [ ] **Repository** with the layout in section 4, a `Makefile` and every phase tagged.
-- [ ] **License:** choose an open-source license (for example MIT or Apache-2.0) and add `LICENSE`.
+- [x] **License:** MIT, in `LICENSE`.
 - [ ] **Packaging:** `pyproject.toml` so `pip install -e .` gives the `tilexe` command; pinned `requirements.lock`.
 - [ ] **`docs/install.md`:** every step from a fresh Ubuntu 24.04 install, tested by the clean-account test in phase 12.
 - [ ] **`docs/troubleshooting.md`:** no GPU in `clinfo`, missing `render` group, missing extensions, out of memory, slow or noisy numbers.

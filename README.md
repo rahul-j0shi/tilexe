@@ -73,6 +73,10 @@ The work is split into twelve phases. Each phase ends with a **gate**: a check t
 
 Once `tilexe bench --quick` exists, anyone will be able to add a laptop's results to `results/community/` with a pull request, so others can compare machines. Problems are easiest to fix with the output of `tilexe doctor` attached.
 
+## License
+
+MIT. See [LICENSE](LICENSE).
+
 ## Status
 
 Early stage — see the full project blueprint for architecture, phased execution plan and benchmark methodology: [docs/tilexe_blueprint.md](docs/tilexe_blueprint.md)
