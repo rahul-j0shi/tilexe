@@ -7,7 +7,7 @@ All along, Iris Xe has done matmul with plain multiply-adds. NVIDIA GPUs have **
 
 ## Accessing a T4
 
-Kaggle notebooks offer free GPU time (about 30 hours a week, sessions up to 12 hours; check the current offer). Set the accelerator to a T4, turn on Internet, install your repo, use one GPU. Plan all T4 work into one or two sessions and stop idle ones.
+Kaggle notebooks offer free GPU time (about 30 hours a week, sessions up to 12 hours; check the current offer). Create a notebook, set the accelerator to **GPU T4 x2**, turn on Internet (Kaggle asks you to verify a phone number before it allows GPUs), install your repo, and use only one of the two GPUs. Plan all T4 work into one or two sessions and stop idle ones.
 
 ## The fp16 versus fp32 experiment
 
@@ -27,7 +27,15 @@ Like your compiler (chapters 14–15), Triton lowers step by step:
 - **TTGIR:** the same with **layouts** attached (chapter 15: which thread holds which element). This is where Triton decides to use Tensor Cores.
 - **PTX:** NVIDIA's portable assembly. Here you'll find `mma` instructions: the Tensor Core multiply.
 
-Dump every stage (`MLIR_ENABLE_DUMP=1`, or read the compiled kernel's `asm` entries), find the layout attributes in TTGIR and the `mma` lines in PTX, and annotate them in `docs/triton_walkthrough.md`.
+Dump every stage. The simplest way: a Triton launch returns the compiled kernel, and its `asm` dictionary holds each stage as text:
+
+```python
+compiled = matmul[grid](a, b, c, M, N, K, BLOCK_M=64, BLOCK_N=64, BLOCK_K=32)   # your phase 3 kernel's arguments
+print(compiled.asm.keys())            # ttir, ttgir, llir, ptx, ...
+open("matmul.ptx", "w").write(compiled.asm["ptx"])
+```
+
+(`MLIR_ENABLE_DUMP=1` prints every stage too, at much greater length.) Then find the layout attributes in TTGIR and the `mma` lines in PTX, and annotate them in `docs/triton_walkthrough.md`.
 
 ## Mapping NVIDIA concepts to Iris Xe
 

@@ -43,7 +43,7 @@ GPU and CPU add numbers in different orders, so results differ in the last digit
 
 ## Output quality
 
-- **Perplexity:** how surprised the model is by real text (lower is better). Use the same 64 windows of 512 tokens from WikiText-2 for every configuration. Target: int8 within 1% of fp16.
+- **Perplexity:** how surprised the model is by real text (lower is better). Use the same 64 windows of 512 tokens from WikiText-2 (a standard set of Wikipedia articles used for exactly this test) for every configuration. Target: int8 within 1% of fp16.
 - **Prompt set:** 20 fixed prompts with short checkable answers (facts, arithmetic, a translation, a small code task); compare with Hugging Face.
 - **Health:** watch for repetition, and check the stop token appears when it should.
 

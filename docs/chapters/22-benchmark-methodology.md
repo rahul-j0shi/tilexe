@@ -11,7 +11,7 @@ A laptop is a noisy place to measure: it heats up, slows down, and runs other th
 2. **Cool down** between runs; log temperature and GPU clock during every run.
 3. **Warm up:** at least 10 untimed runs per kernel config, one untimed generation per model config. Compile time and first-load time are reported separately as **cold start**.
 4. **Repeat:** kernels at least 30 timed runs, in 3 separate program launches; models 5 generations of 128 tokens.
-5. **Pin the CPU** to fixed cores (`taskset`) so its efficiency cores don't add noise.
+5. **Pin the CPU** to fixed cores so its slower efficiency cores don't add noise. The i7-1355U has 2 fast performance cores and 8 efficiency cores; `taskset -c 0-3 python bench.py` keeps the Python host on the first four logical CPUs, which belong to the performance cores (check with `lscpu --extended`).
 6. **Interleave** variants as A, B, B, A so heat drift affects both equally; shuffle shape order.
 7. **Time correctly:** device events for kernels; wall clock around the whole call for end to end.
 8. **Correct first:** a result is only recorded if the kernel passed its check on the same inputs.
@@ -23,7 +23,10 @@ A laptop is a noisy place to measure: it heats up, slows down, and runs other th
 
 ## Statistics
 
-- Report **median**, 5th and 95th percentile, and the count. Never just an average.
+- Report **median**, 5th and 95th percentile, and the count. Never just an average. The 5th percentile is the value that 5% of runs were faster than; the 95th, the value only 5% were slower than.
+
+![20 timings of one kernel, sorted: report the median and the 5th and 95th percentiles](diagrams/22-median-percentiles.drawio.svg)
+
 - **CV** over 5%? Something disturbed the run. Rerun.
 - A speedup claim needs a **confidence interval** (computed by resampling your samples many times, called **bootstrap**). If the interval includes 1.0×, you say "no difference".
 - Keep outliers in the raw files. Remove them from summaries only by a written rule, and say how many.
@@ -35,7 +38,7 @@ Kernel time, GFLOPS, GB/s, roofline fraction, arithmetic intensity, and for the 
 ## Baselines
 
 - **PyTorch on the CPU:** the simple reference.
-- **llama.cpp:** a widely used, well-tuned engine, run on the same laptop with the same prompts, in its CPU and Vulkan builds. Its Q8_0 format uses groups of 32 weights; TileXe uses 128. **Say this next to every comparison.**
+- **llama.cpp:** a widely used, well-tuned engine, run on the same laptop with the same prompts, in its CPU build and its Vulkan build (Vulkan is another way to program GPUs, which llama.cpp uses on Intel). Its Q8_0 format uses groups of 32 weights; TileXe uses 128. **Say this next to every comparison.**
 - **Hugging Face transformers on the CPU:** the naive reference.
 - On the T4: **cuBLAS** via `torch.matmul`.
 

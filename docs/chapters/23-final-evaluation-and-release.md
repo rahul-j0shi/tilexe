@@ -41,7 +41,7 @@ The likeliest surprise: **decode on Iris Xe may be no faster than the CPU.** Tha
 
 ## Build: phase 13
 
-1. On a clean boot, plugged in, fixed power profile: `make bench-hw bench-kernels bench-model eval`.
+1. On a clean boot, plugged in, fixed power profile: `make bench-hw bench-kernels bench-model eval`. Each `make` target is a short name for one step, set up in the repo's `Makefile` (the target list is in blueprint section 4).
 2. Run the baselines from chapter 22 on the same prompts.
 3. `make report` builds `report.md` and every chart from the raw files.
 4. Write the README, record a short terminal demo of the chat, and finish `docs/lessons.md`.
