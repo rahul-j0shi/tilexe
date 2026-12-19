@@ -9,7 +9,7 @@ Chapter 2 showed a matmul is millions of independent multiply-adds. Independent 
 
 | | CPU: i7-1355U | GPU: Iris Xe |
 | --- | --- | --- |
-| Workers | 10 cores, 12 threads | 96 **EUs** (execution units), each running several lanes |
+| Workers | 10 cores, 12 threads | 96 **EUs** (execution units), each working on several numbers at once |
 | Style | Each core does its own thing | Many lanes do the same instruction together |
 | Memory | System RAM | **The same** system RAM (shared, no separate GPU memory) |
 
@@ -45,13 +45,35 @@ Iris Xe's closest thing is **DP4A**: one instruction that multiplies four pairs 
 
 ## Build: environment setup (phase 1, part 1)
 
-Blueprint section 4 has the exact commands. In plain steps:
+These are the commands from blueprint section 4, with what each part does.
 
-1. Install the Intel OpenCL driver and tools (`intel-opencl-icd`, `clinfo`, `intel-gpu-tools`).
-2. Add yourself to the `render` group so you can use the GPU without root. Log out and back in.
-3. Run `clinfo`. It must list the Iris Xe. Note: number of compute units, max clock, local memory size, sub-group sizes, and whether these extensions appear: `cl_khr_fp16`, `cl_intel_subgroups`, `cl_khr_integer_dot_product`.
-4. Make a Python virtual environment and install the packages, including **CPU-only** PyTorch (the normal one is gigabytes bigger).
-5. Run `lscpu`, `free -h`, `df -h /` and `sudo dmidecode -t memory`, and write down what you see.
+```bash
+# 1. The GPU driver for OpenCL, the clinfo checker, build tools and a GPU monitor
+sudo apt update
+sudo apt install -y intel-opencl-icd ocl-icd-libopencl1 opencl-headers clinfo \
+  build-essential cmake git python3-venv python3-dev intel-gpu-tools
+
+# 2. Let your user talk to the GPU without sudo. Log out and back in afterwards.
+sudo usermod -aG render,video $USER
+
+# 3. Check the GPU is visible. The output must list the Iris Xe.
+clinfo | head -n 40
+
+# 4. A Python virtual environment: a private folder of packages for this project
+python3 -m venv .venv && source .venv/bin/activate
+pip install --upgrade pip
+pip install numpy scipy pandas matplotlib pytest pyopencl
+pip install torch --index-url https://download.pytorch.org/whl/cpu   # CPU-only PyTorch, much smaller
+pip install transformers safetensors huggingface_hub tokenizers
+pip install triton
+export HF_HOME=$HOME/hf_cache        # keep model downloads in one folder you can delete
+pip freeze > requirements.lock       # record exact versions
+
+# 5. Write down what the machine is
+lscpu; free -h; df -h /; sudo dmidecode -t memory
+```
+
+In the `clinfo` output, note the number of compute units, max clock, local memory size, sub-group sizes, and whether these extensions appear: `cl_khr_fp16` (fp16 maths), `cl_intel_subgroups` (sub-group tricks) and `cl_khr_integer_dot_product` (DP4A). Later chapters rely on all three.
 
 **Done when:** `clinfo` lists the Iris Xe.
 **If it doesn't (gate G1):** check the render group, kernel version and driver package; as a last resort use `pocl` (OpenCL on the CPU) so you can keep learning.

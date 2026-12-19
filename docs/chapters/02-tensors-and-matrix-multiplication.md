@@ -3,7 +3,7 @@
 **Prerequisites:** chapter 1.
 **Blueprint coverage:** sections 2, 6 (model shapes), 9 (GFLOPS).
 
-Chapter 1 said a model is a big pile of numbers and running it is mostly multiply-add. This chapter makes that concrete.
+Chapter 1 said a model is a big pile of numbers and running it is mostly multiply-add. This chapter makes that concrete. The maths is school-level: multiplying and adding, organised in tables.
 
 ## Tensors
 
@@ -49,7 +49,9 @@ So a matmul costs **2 × M × N × K FLOPs**. For M = N = K = 1024 that's about 
 
 ## Matrix-vector multiplication (GEMV)
 
-When M = 1, A is a single row (a vector) and the matmul becomes **matrix × vector**, called **GEMV**. In the model this happens when you generate one new word at a time. It looks like a tiny matmul, but chapter 6 shows it behaves completely differently.
+When M = 1, A is a single row (a vector) and the matmul becomes **vector × matrix**, called **GEMV** (short for "general matrix-vector multiply"). In the model this happens when you generate one new word at a time. It looks like a tiny matmul, but chapter 6 shows it behaves completely differently, because each weight is used only once.
+
+![GEMV: when M = 1, the matmul becomes a vector times a matrix](diagrams/02-gemv.drawio.svg)
 
 ## Data types
 
@@ -57,7 +59,7 @@ Each number takes some bytes. The format is the **dtype**:
 
 | dtype | bytes | what it's like |
 | --- | --- | --- |
-| fp32 | 4 | normal decimal number, ~7 significant digits |
+| fp32 | 4 | a normal floating-point number (one with a decimal point), ~7 significant digits |
 | fp16 | 2 | half the size, ~3 digits, max value 65,504 |
 | bf16 | 2 | same size as fp16, fewer digits, but the same huge range as fp32 |
 | int8 | 1 | whole numbers from -128 to 127 |
@@ -68,7 +70,7 @@ Smaller formats mean fewer bytes to move and store, at the cost of accuracy. Cha
 
 ## Relevance to TileXe
 
-Almost every step of Qwen3 is a matmul: weights `[K, N]` times the current data `[M, K]`. The blueprint's section 6 lists every one, like "Gate projection 1024 → 3072", which means K = 1024, N = 3072.
+Almost every step of Qwen3 is a matmul: the current data `[M, K]` times a weight matrix `[K, N]`. Here M is how many tokens (pieces of text, chapter 11) are processed at once: the whole prompt when reading it, or just 1 when generating. The blueprint's section 6 lists every weight matrix, like "Gate projection 1024 → 3072", which means K = 1024 numbers go in and N = 3072 come out.
 
 ## Review questions
 

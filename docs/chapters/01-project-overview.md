@@ -9,9 +9,11 @@ You are building a program that **writes fast code for your laptop's graphics ch
 
 That's TileXe. Everything else in the blueprint is either a piece of that program, or a way to check it works and measure how fast it is.
 
+You need a laptop with an Intel Iris Xe GPU running Ubuntu, basic Python, and later a free Kaggle account. The [README](../../README.md#what-you-need) has the details.
+
 ## What a language model computes
 
-A language model like Qwen3 is, underneath, **a very long list of numbers** (called *weights*) plus **a recipe** for combining them with your input.
+A language model like **Qwen3** (a family of free, openly published AI chat models) is, underneath, **a very long list of numbers** (called *weights*) plus **a recipe** for combining them with your input.
 
 - Qwen3-0.6B has about 0.6 billion numbers. Qwen3-1.7B has about 1.7 billion.
 - "Running the model" means: turn your text into numbers, then do the recipe, which is almost entirely **multiply two numbers and add the result to a running total**, billions of times.
@@ -59,6 +61,20 @@ The NVIDIA part is a **reference**: Triton is a well-known tile compiler that ca
 - Every number you claim can be reproduced from a fresh copy of the repo.
 
 What it is **not** trying to do: beat professional tools like llama.cpp, train models, or run big models. The goal is to **understand** why things are as fast as they are.
+
+## Names you'll see
+
+You don't need to know these yet. Each one is explained when it first matters.
+
+| Name | What it is | Where it's used |
+| --- | --- | --- |
+| Iris Xe | The graphics chip (GPU) built into the laptop's Intel processor | everything runs on it |
+| OpenCL | A standard way for a program to send work to a GPU | chapter 4 onwards |
+| Triton | A popular Python language for writing GPU kernels in tiles, made for NVIDIA GPUs | chapters 8 and 20 |
+| PyTorch | A Python maths library. Its answers are the "answer key" your kernels are checked against | from chapter 4 |
+| Hugging Face | The website that hosts Qwen3's files, plus the Python libraries that load it | chapter 17 |
+| Kaggle T4 | A free NVIDIA GPU you can use in a browser notebook on kaggle.com | chapter 20 |
+| llama.cpp | A popular, well-tuned program for running models like Qwen3. Used as a speed comparison | chapter 22 |
 
 ## What comes next
 

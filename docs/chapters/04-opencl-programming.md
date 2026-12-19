@@ -44,9 +44,42 @@ __kernel void add(__global const float* a,
 - `__global` means "this pointer is in main memory".
 - `get_global_id(0)` gives each work-item its own number.
 
-The host launches it with a **global size** (total work-items, e.g. 1,000,000) and a **local size** (work-items per work-group, e.g. 256). Together these are the launch grid.
+The host launches it with a **global size** (total work-items, e.g. 1,048,576) and a **local size** (work-items per work-group, e.g. 256). Together these are the **launch grid**. Keep the global size a multiple of the local size; this kernel has no bounds check, so it also has to equal the array length.
 
 ![Vector add: work-item i computes c(i) = a(i) + b(i)](diagrams/04-vector-add.drawio.svg)
+
+## The host program
+
+This is the whole host side in Python, with pyopencl. Each line is one of the objects in the table above.
+
+```python
+import numpy as np
+import pyopencl as cl
+
+SOURCE = open("add.cl").read()              # the kernel above, saved in a file
+
+ctx = cl.create_some_context(interactive=False)          # pick the GPU
+queue = cl.CommandQueue(ctx, properties=cl.command_queue_properties.PROFILING_ENABLE)
+
+n = 1 << 20                                  # 1,048,576 numbers
+rng = np.random.default_rng(0)               # seeded, so every run is the same
+a = rng.random(n, dtype=np.float32)
+b = rng.random(n, dtype=np.float32)
+c = np.empty_like(a)
+
+mf = cl.mem_flags
+a_buf = cl.Buffer(ctx, mf.READ_ONLY | mf.COPY_HOST_PTR, hostbuf=a)   # copy a to the GPU side
+b_buf = cl.Buffer(ctx, mf.READ_ONLY | mf.COPY_HOST_PTR, hostbuf=b)
+c_buf = cl.Buffer(ctx, mf.WRITE_ONLY, c.nbytes)
+
+program = cl.Program(ctx, SOURCE).build()    # JIT: the driver compiles it now
+event = program.add(queue, (n,), (256,), a_buf, b_buf, c_buf)   # global size, local size, arguments
+event.wait()
+cl.enqueue_copy(queue, c, c_buf)             # copy the result back
+
+assert np.array_equal(c, a + b)              # check against NumPy
+print("kernel time:", (event.profile.end - event.profile.start) / 1e6, "ms")
+```
 
 ## Profiling with device events
 
@@ -54,7 +87,7 @@ Timing with a stopwatch on the host includes waiting, Python overhead and queuei
 
 ## Validating results
 
-Never trust a GPU result you haven't checked. Compute the same thing with NumPy (or PyTorch) on the CPU and compare. For vector add they should match exactly. For harder kernels you'll allow a tiny difference (a **tolerance**, chapter 21).
+Never trust a GPU result you haven't checked. Compute the same thing with NumPy (Python's standard array library) or PyTorch on the CPU and compare, as the last lines of the host program do. For vector add they should match exactly. For harder kernels you'll allow a tiny difference (a **tolerance**, chapter 21).
 
 ## Why OpenCL
 

@@ -18,6 +18,8 @@ Chapter 5 said memory usually limits you, and chapter 2 counted FLOPs. Now you m
 - GEMV with fp16 weights: each 2-byte weight is used in one multiply-add (2 FLOPs) → **1 FLOP/byte**. With int8 weights (1 byte) → **2 FLOP/byte**.
 - Matmul with M = 512 (prompt processing): each weight is reused 512 times → hundreds of FLOPs per byte.
 
+![Arithmetic intensity: FLOPs per byte moved decides which limit you hit](diagrams/06-intensity-scale.drawio.svg)
+
 ## The roofline model
 
 Plot achievable GFLOPS (up) against arithmetic intensity (across), both on log scales.
@@ -43,11 +45,11 @@ Chapter 22 goes deeper.
 
 ## Build: phase 2
 
-1. **Bandwidth:** STREAM-style kernels (copy, scale, add, triad) on buffers from 1 MB to 512 MB. Compare with NumPy copies on the CPU.
-2. **Peak compute:** kernels that do long chains of multiply-adds with many independent running totals (so they don't wait on each other), for fp32, fp16 and int32, plus an int8 dot-product loop with `dot_acc_sat` if the extension is present.
+1. **Bandwidth:** four tiny kernels from the classic STREAM benchmark: copy (`a[i] = b[i]`), scale (`a[i] = s × b[i]`), add (`a[i] = b[i] + c[i]`) and triad (`a[i] = b[i] + s × c[i]`). Run them on buffers from 1 MB to 512 MB, count bytes read plus written, and divide by the time. Compare with NumPy copies on the CPU.
+2. **Peak compute:** kernels that do long chains of multiply-adds and almost no memory reads, for fp32, fp16 and int32. Keep several separate running totals per work-item: each multiply-add must wait for the one before it on the same total, so with only one total the chip sits idle between steps. Add an int8 loop using `dot_acc_sat`, OpenCL's name for DP4A, if `clinfo` listed `cl_khr_integer_dot_product`.
 3. **Launch overhead:** the fixed cost of starting any kernel. Time 1,000 empty ones. One generated token needs ~480 launches, so this adds up.
 4. **SLM bandwidth:** how fast the shared table is. Use a kernel that only reads and writes `__local`.
-5. **Sustained run:** a 15-watt laptop chip heats up and slows down. Run for 5 minutes with `intel_gpu_top` logging clock and temperature, and decide your warm-up length and power settings from it.
+5. **Sustained run:** a 15-watt laptop chip heats up and slows down. Run for 5 minutes with `intel_gpu_top` (installed in phase 1; it shows the GPU's clock speed live) logging clock and temperature, and decide your warm-up length and power settings from it.
 6. Write `bench/roofline.py` that draws the chart from your measured ceilings.
 
 **Done when (phase 2 gate):** ceilings recorded for fp32, fp16 and int8.

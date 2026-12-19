@@ -21,11 +21,11 @@ Rule: fetch from the shelves **once**, keep it on the table or in your hands, an
 
 ## Memory bandwidth
 
-**Bandwidth** is how many bytes per second memory can deliver, in **GB/s**. A similar laptop measured about 26.5 GB/s. You'll measure yours in chapter 6. (It depends on whether your RAM is in dual-channel mode.)
+**Bandwidth** is how many bytes per second memory can deliver, in **GB/s**. A similar laptop measured about 26.5 GB/s. You'll measure yours in chapter 6. It depends on whether your RAM runs in **dual-channel** mode: with two memory sticks (or soldered memory wired as two channels), the chip can read from both at once, roughly doubling bandwidth. `sudo dmidecode -t memory` shows it.
 
 ## The decode speed limit
 
-To generate one word, the model must read **every weight once**. So:
+To generate one word, the model multiplies one vector by every weight matrix (a GEMV, chapter 2). So it must read **every weight once**, and each weight is used in just one multiply-add. The maths is tiny; the reading is the cost. So:
 
 ```text
 words per second ≤ bandwidth ÷ bytes of weights
