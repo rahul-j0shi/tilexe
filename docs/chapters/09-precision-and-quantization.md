@@ -1,7 +1,7 @@
 # Chapter 9: Numeric precision and quantization
 
 **Prerequisites:** chapters 2 (dtypes), 5 (bandwidth ceiling), 6 (intensity).
-**Blueprint coverage:** section 3 (fp16 storage, fp32 accumulation), section 8 (execution dtypes, quantization); concepts for phases 4 (v5–v7), 9.
+**Blueprint coverage:** section 3 (fp16 storage, fp32 accumulation), section 8 (execution dtypes, quantization); concepts for phases 4 (v5–v7), 8.
 
 Chapter 5 showed generation speed ≈ bandwidth ÷ bytes of weights. So the most direct way to go faster is: **make the weights smaller**. This chapter is how, and what it costs.
 
@@ -55,7 +55,7 @@ Quantizing activations too (int8 × int8) would let you use DP4A (chapter 3) for
 
 You'll meet "norm", "residual" and "logits" in chapters 11–12.
 
-**int4** (two weights per byte) is a stretch goal: faster again, more error, judged by quality tests (chapter 21).
+**int4** (two weights per byte) is a stretch goal: faster again, more error, judged by quality tests (chapter 20).
 
 ## Review questions
 

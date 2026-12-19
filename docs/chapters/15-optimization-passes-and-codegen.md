@@ -22,7 +22,7 @@ Each one is tied to a rung or idea you already know.
 | 9 | Select instructions | FMA for floats; `dot_acc_sat` (DP4A) for int8 | v7 |
 | 10 | Emit OpenCL C | print the final source, the same way every time | every rung |
 
-**Layout** is the key new word: the rule that says which work-item holds which elements of a tile. Picking it well is most of what makes a tile compiler good. Triton has the same step, and you'll see its version in chapter 20.
+**Layout** is the key new word: the rule that says which work-item holds which elements of a tile. Picking it well is most of what makes a tile compiler good. Triton has the same step inside its own compiler.
 
 ![The pass pipeline climbs the ladder you climbed by hand](diagrams/15-pass-pipeline.drawio.svg)
 

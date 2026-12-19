@@ -75,4 +75,4 @@ Almost every step of Qwen3 is a matmul: the current data `[M, K]` times a weight
 ## Review questions
 
 - What's the shape of C if A is `[32, 1024]` and B is `[1024, 3072]`? How many FLOPs?
-- Why is a 1.7B-parameter model about 3.4 GB in fp16?
+- Why is the 0.6B-parameter model about 1.2 GB in fp16?

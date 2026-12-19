@@ -1,7 +1,7 @@
 # Chapter 11: Transformer inference
 
 **Prerequisites:** chapters 1, 2 (matmul, GEMV), 5 (bandwidth), 9 (dtypes).
-**Blueprint coverage:** section 2 (model sizes, KV cache), section 3 (one decode step), section 8 (prefill, decode); concepts for phases 9–11.
+**Blueprint coverage:** section 2 (model sizes, KV cache), section 3 (one decode step), section 8 (prefill, decode); concepts for phases 8–10.
 
 You now know how to make matmul fast. This chapter shows where all those matmuls come from: what Qwen3 actually does with your text. Chapter 12 opens up one layer.
 
@@ -13,13 +13,13 @@ The model doesn't see letters or words. A **tokenizer** chops text into pieces c
 "Hello there" → ["Hello", " there"] → [id₁, id₂]
 ```
 
-(The real ids come from Qwen3's tokenizer; print them in phase 9 to see.)
+(The real ids come from Qwen3's tokenizer; print them in phase 8 to see.)
 
 Qwen3 knows 151,936 different tokens. That list is its **vocabulary**.
 
 ## Embedding
 
-Each token number picks one row from a big table called the **embedding**. For Qwen3-1.7B each row has 2,048 numbers (1,024 for the 0.6B model). So a token becomes a vector of 2,048 numbers, the **hidden state**. This is just a lookup, no maths.
+Each token number picks one row from a big table called the **embedding**. For Qwen3-0.6B each row has 1,024 numbers (2,048 in the 1.7B model). So a token becomes a vector of 1,024 numbers, the **hidden state**. This is just a lookup, no maths.
 
 ## Decoder layers
 
@@ -32,9 +32,9 @@ After each part, the result is **added back** to what came in. That running sum 
 
 ## LM head and logits
 
-After the last layer, one more matmul turns the final hidden state (2,048 numbers) into **151,936 scores**, one per token in the vocabulary. These scores are the **logits**. This matmul is the **LM head**.
+After the last layer, one more matmul turns the final hidden state (1,024 numbers) into **151,936 scores**, one per token in the vocabulary. These scores are the **logits**. This matmul is the **LM head**.
 
-In Qwen3 the LM head reuses the embedding table (they're **tied**). It's huge: 311 million weights in the 1.7B model, read for every generated token. That's why it must be quantized too.
+In Qwen3 the LM head reuses the embedding table (they're **tied**). It's huge: 156 million weights, about a quarter of the whole 0.6B model, read for every generated token. That's why it must be quantized too.
 
 ## Sampling
 

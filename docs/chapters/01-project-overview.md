@@ -9,7 +9,7 @@ You are building a program that **writes fast code for your laptop's graphics ch
 
 That's TileXe. Everything else in the blueprint is either a piece of that program, or a way to check it works and measure how fast it is.
 
-You need a laptop with an Intel Iris Xe GPU running Ubuntu, basic Python, and later a free Kaggle account. The [README](../../README.md#what-you-need) has the details.
+You need a laptop with an Intel Iris Xe GPU running Ubuntu, and basic Python. The [README](../../README.md#what-you-need) has the details.
 
 ## What a language model computes
 
@@ -51,13 +51,13 @@ The easy Python description is written in terms of **tiles**: small rectangular 
 
 ![TileXe: three paths that all feed one measuring harness](diagrams/01-three-paths.drawio.svg)
 
-The NVIDIA part is a **reference**: Triton is a well-known tile compiler that can't run on Iris Xe, so you run it on a free cloud GPU (a T4 on Kaggle) to see how a professional tool does the same job on hardware with special matrix units.
+The Triton part is a **reference**: Triton is a well-known tile language that can't run on Iris Xe, so you run its kernels in Triton's interpreter on the laptop's CPU. That's slow, but it gives you an independent answer key for every kernel you write.
 
 ## Success criteria
 
 - Every kernel gives the same answer as a trusted reference (PyTorch).
 - Your compiler's matmul is at least 80% as fast as your best hand-written one.
-- Qwen3-1.7B chats coherently on the laptop's GPU.
+- Qwen3-0.6B chats coherently on the laptop's GPU. (The bigger Qwen3-1.7B is a stretch goal at the end.)
 - Every number you claim can be reproduced from a fresh copy of the repo.
 
 What it is **not** trying to do: beat professional tools like llama.cpp, train models, or run big models. The goal is to **understand** why things are as fast as they are.
@@ -70,15 +70,14 @@ You don't need to know these yet. Each one is explained when it first matters.
 | --- | --- | --- |
 | Iris Xe | The graphics chip (GPU) built into the laptop's Intel processor | everything runs on it |
 | OpenCL | A standard way for a program to send work to a GPU | chapter 4 onwards |
-| Triton | A popular Python language for writing GPU kernels in tiles, made for NVIDIA GPUs | chapters 8 and 20 |
+| Triton | A popular Python language for writing GPU kernels in tiles, made for NVIDIA GPUs | chapters 8 and 13 |
 | PyTorch | A Python maths library. Its answers are the "answer key" your kernels are checked against | from chapter 4 |
-| Hugging Face | The website that hosts Qwen3's files, plus the Python libraries that load it | chapter 17 |
-| Kaggle T4 | A free NVIDIA GPU you can use in a browser notebook on kaggle.com | chapter 20 |
-| llama.cpp | A popular, well-tuned program for running models like Qwen3. Used as a speed comparison | chapter 22 |
+| Hugging Face | The website that hosts Qwen3's files, plus the Python libraries that load it | chapter 16 |
+| llama.cpp | A popular, well-tuned program for running models like Qwen3. Used as a speed comparison | chapter 21 |
 
 ## What comes next
 
-The [roadmap](00-roadmap.md) lists all 23 chapters in reading order and marks where each phase gets built.
+The [roadmap](00-roadmap.md) lists all 22 chapters in reading order and marks where each phase gets built.
 
 ## Review questions
 

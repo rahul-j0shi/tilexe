@@ -37,9 +37,9 @@ The whole launch is a grid of work-groups.
 
 Why lockstep matters: if half a sub-group takes an `if` branch and half doesn't, both halves wait for each other. Keep neighbouring work-items doing the same thing.
 
-## The comparison GPU: NVIDIA T4
+## Matrix hardware, and why Iris Xe has none
 
-Iris Xe has no special matrix hardware. NVIDIA GPUs have **Tensor Cores**: circuits that multiply a small block of numbers (like 16×8 by 8×8) in one instruction. You'll rent a free T4 on Kaggle in chapter 20 to see what that buys. Your laptop has no NVIDIA GPU, so all Tensor Core work happens there.
+Many bigger GPUs have special circuits that multiply a whole small block of numbers in one instruction. NVIDIA calls them **Tensor Cores**. Iris Xe has none, so on your laptop a matmul is many ordinary multiply-adds, and making that fast is chapter 10's job. You'll see Tensor Cores mentioned a lot in GPU writing; this project doesn't need them.
 
 Iris Xe's closest thing is **DP4A**: one instruction that multiplies four pairs of int8 numbers and adds them up. Chapter 10 uses it.
 

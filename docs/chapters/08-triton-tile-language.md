@@ -8,7 +8,7 @@ Chapter 7 described the tile way of thinking. **Triton** is a well-known Python 
 ## Triton's role in TileXe
 
 - Triton can't run on Iris Xe (Intel's Triton backend doesn't support it).
-- So you use Triton in two places only: its **interpreter** on the laptop (runs kernels slowly on the CPU, good for checking answers), and a real **NVIDIA T4** later (chapter 20).
+- So you use Triton only through its **interpreter** on the laptop. It runs kernels slowly on the CPU, which is all you need to check answers.
 - TileXe does not generate Triton. The Triton kernels are an independent reference.
 
 ![Two ways to describe the same work](diagrams/08-opencl-vs-triton-view.drawio.svg)

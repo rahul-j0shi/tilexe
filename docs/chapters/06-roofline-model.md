@@ -41,7 +41,7 @@ One run proves nothing. For every measurement:
 - Check the **coefficient of variation** (CV: spread ÷ median). Above 5% means something is disturbing the run.
 - Save raw samples as JSON: `name, device, shape, dtype, config, samples_ms[], median_ms, p95_ms, git_sha, timestamp`. Plots are made only from these files.
 
-Chapter 22 goes deeper.
+Chapter 21 goes deeper.
 
 ## Build: phase 2
 

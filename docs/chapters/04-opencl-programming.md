@@ -87,7 +87,7 @@ Timing with a stopwatch on the host includes waiting, Python overhead and queuei
 
 ## Validating results
 
-Never trust a GPU result you haven't checked. Compute the same thing with NumPy (Python's standard array library) or PyTorch on the CPU and compare, as the last lines of the host program do. For vector add they should match exactly. For harder kernels you'll allow a tiny difference (a **tolerance**, chapter 21).
+Never trust a GPU result you haven't checked. Compute the same thing with NumPy (Python's standard array library) or PyTorch on the CPU and compare, as the last lines of the host program do. For vector add they should match exactly. For harder kernels you'll allow a tiny difference (a **tolerance**, chapter 20).
 
 ## Why OpenCL
 

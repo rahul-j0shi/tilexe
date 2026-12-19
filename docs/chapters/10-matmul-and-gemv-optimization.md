@@ -3,7 +3,7 @@
 **Prerequisites:** chapters 4 (OpenCL), 5 (memory places), 6 (roofline), 7 (tiles), 9 (fp16, int8).
 **Blueprint coverage:** section 6 (K1, K2, model shapes), section 7 (CUDA to Iris Xe table), phase 4.
 
-This is where you learn GPU optimisation for real. You'll write matmul seven times (eight with the stretch rung), each version adding **one** idea, and measure what each idea buys. That sequence is the **ladder**. Later your compiler must reproduce the best rung automatically, so understanding each step here is the foundation for chapters 14–16.
+This is where you learn GPU optimisation for real. You'll write matmul seven times (eight with the stretch rung), each version adding **one** idea, and measure what each idea buys. That sequence is the **ladder**. Later your compiler must reproduce the best rung automatically, so understanding each step here is the foundation for chapters 14 and 15.
 
 ## The matmul optimization ladder
 
@@ -47,7 +47,7 @@ Rules for climbing:
 
 ## Why there is no matrix-unit rung
 
-On NVIDIA, the top rung would be "use Tensor Cores". Iris Xe has none, so the best you can do is many plain fused multiply-adds (**FMA**: multiply and add in one instruction) spread well across registers. Chapter 20 shows the Tensor Core version on the T4 for contrast.
+On NVIDIA, the top rung would be "use Tensor Cores". Iris Xe has none, so the best you can do is many plain fused multiply-adds (**FMA**: multiply and add in one instruction) spread well across registers.
 
 ## The GEMV optimization ladder
 
@@ -64,7 +64,7 @@ Bytes counted for GB/s: weight bytes + scale bytes + vector bytes.
 
 ## Test shapes
 
-Square sizes 256 to 2048, **and** the model's real shapes (from blueprint section 6), e.g. for Qwen3-1.7B: K = 2048 → N = 6144 (gate), 6144 → 2048 (down). Real shapes are often not square, and that changes which version wins.
+Square sizes 256 to 2048, **and** the model's real shapes (from blueprint section 6), e.g. for Qwen3-0.6B: K = 1024 → N = 3072 (gate), 3072 → 1024 (down). Real shapes are often not square, and that changes which version wins.
 
 ## Build: phase 4
 

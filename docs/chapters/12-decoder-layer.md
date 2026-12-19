@@ -1,7 +1,7 @@
 # Chapter 12: The Qwen3 decoder layer
 
 **Prerequisites:** chapter 11 (layers, residual, KV cache).
-**Blueprint coverage:** section 3 (one decode step), section 8 (forward pass); concepts for phases 3, 5, 10.
+**Blueprint coverage:** section 3 (one decode step), section 8 (forward pass); concepts for phases 3, 5, 9.
 
 Chapter 11 said each layer does attention and an MLP, with a residual add after each. Here's every piece, in the order the data flows. Each piece becomes a kernel in chapter 13.
 
@@ -85,15 +85,15 @@ Attention by itself doesn't know token order. **RoPE** (rotary position encoding
 
 ## MLP and SwiGLU
 
-Two matmuls from the same input: **gate** and **up** (2,048 → 6,144 in the 1.7B model). Then:
+Two matmuls from the same input: **gate** and **up** (1,024 → 3,072 in the 0.6B model). Then:
 
 ```text
 SwiGLU = SiLU(gate) × up,    SiLU(x) = x × sigmoid(x)
 ```
 
-SiLU is a smooth on/off switch, so the gate decides how much of each "up" value passes. Then **down** (6,144 → 2,048) brings it back to size.
+SiLU is a smooth on/off switch, so the gate decides how much of each "up" value passes. Then **down** (3,072 → 1,024) brings it back to size.
 
-![The MLP with SwiGLU (sizes for Qwen3-1.7B)](diagrams/12-mlp-swiglu.drawio.svg)
+![The MLP with SwiGLU (sizes for Qwen3-0.6B)](diagrams/12-mlp-swiglu.drawio.svg)
 
 ## Residual connections
 

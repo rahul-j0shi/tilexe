@@ -39,7 +39,7 @@ Each separate kernel writes its result to memory and the next one reads it back.
 | Gate and up + SwiGLU | two matmuls, one elementwise | 2 |
 | Down projection + residual | matmul, add | 1 |
 
-About 17 launches per layer become about 8. Per token: ~480 → ~230. You'll do this in the engine (chapter 19) and teach the compiler to do it (chapter 15). For now, write them separately and correctly.
+About 17 launches per layer become about 8. Per token: ~480 → ~230. You'll do this in the engine (chapter 18) and teach the compiler to do it (chapter 15). For now, write them separately and correctly.
 
 ![Fusion: about 17 launches per layer become about 8](diagrams/13-fusion.drawio.svg)
 

@@ -31,11 +31,11 @@ To generate one word, the model multiplies one vector by every weight matrix (a 
 words per second ≤ bandwidth ÷ bytes of weights
 ```
 
-Qwen3-1.7B in fp16 is ~3.4 GB. At 26.5 GB/s: at most ~8 words/s. In int8 (~1.8 GB): ~15/s. In int4 (~1.0 GB): ~27/s.
+Qwen3-0.6B in fp16 is ~1.2 GB. At 26.5 GB/s: at most ~22 words/s. In int8 (~0.6 GB): ~44/s. In int4 (~0.35 GB): ~75/s.
 
 No clever kernel beats this ceiling. It's why the project keeps saying generation is **bandwidth-bound**, and why smaller number formats (chapter 9) matter so much.
 
-![Words per second ≤ bandwidth ÷ bytes of weights (Qwen3-1.7B, 26.5 GB/s)](diagrams/05-decode-ceiling.drawio.svg)
+![Words per second ≤ bandwidth ÷ bytes of weights (Qwen3-0.6B, 26.5 GB/s)](diagrams/05-decode-ceiling.drawio.svg)
 
 ## Common bandwidth losses
 
@@ -49,9 +49,9 @@ No clever kernel beats this ceiling. It's why the project keeps saying generatio
 
 ## Memory shared between CPU and GPU
 
-The CPU and GPU share RAM and its bandwidth. So "run half on the CPU and half on the GPU" doesn't double your speed the way it would with a separate graphics card. Chapter 19 tests exactly this.
+The CPU and GPU share RAM and its bandwidth. So "run half on the CPU and half on the GPU" doesn't double your speed the way it would with a separate graphics card. Chapter 18 tests exactly this.
 
 ## Review questions
 
-- Why does a 1.7B model generate words faster in int8 than in fp16, even with the same kernel design?
+- Why does the model generate words faster in int8 than in fp16, even with the same kernel design?
 - What does "fetch once, use many times" mean in terms of the three memory places?

@@ -1,10 +1,10 @@
 # TileXe roadmap: from zero to a finished project
 
-This is the path through the TileXe blueprint (`docs/tilexe_blueprint.md`), one step at a time. Chapter 1 assumes no background. By chapter 23 you have built and measured everything the blueprint describes.
+This is the path through the TileXe blueprint (`docs/tilexe_blueprint.md`), one step at a time. Chapter 1 assumes no background. By chapter 22 you have built and measured everything the blueprint describes.
 
 ## How to use it
 
-Read the chapters in order. Some chapters end with a **Build** section: that is a blueprint phase to complete before you read on. Each phase ends with a check that tells you it's done, and seven of those checks are **decision gates** (G1 to G7) that can change the plan if they fail. Chapters without a Build section teach the ideas the next build needs.
+Read the chapters in order. Some chapters end with a **Build** section: that is a blueprint phase to complete before you read on. Each phase ends with a check that tells you it's done, and five of those checks are **decision gates** (G1 to G5) that can change the plan if they fail. Chapters without a Build section teach the ideas the next build needs.
 
 Every chapter starts with its prerequisites and ends with two review questions. If you can answer them, move on. If a word stops you, look it up in the [glossary](glossary.md).
 
@@ -38,30 +38,28 @@ Every chapter starts with its prerequisites and ends with two review questions. 
 
 14. [Compiler architecture: DSL, IR and lowering](14-compiler-architecture.md): Python in, OpenCL out. **Build phase 6.**
 15. [Optimization passes and code generation](15-optimization-passes-and-codegen.md): make the generated code fast. **Build phase 7** (gate G4).
-16. [Autotuning](16-autotuning.md): let the computer pick the best settings. **Build phase 8.**
 
 ### Part 5: The inference engine
 
-17. [Model loading and weight conversion](17-model-loading-and-conversion.md): get Qwen3's weights into your format. **Build phase 9** (gate G5).
-18. [The forward pass and numerical validation](18-forward-pass-validation.md): match Hugging Face exactly. **Build phase 10** (gate G6).
-19. [The inference engine and runtime scheduling](19-inference-engine.md): chat with the model, then cut overhead. **Build phase 11.**
+16. [Model loading and weight conversion](16-model-loading-and-conversion.md): get Qwen3-0.6B's weights into your format. **Build phase 8.**
+17. [The forward pass and numerical validation](17-forward-pass-validation.md): match Hugging Face exactly. **Build phase 9** (gate G5).
+18. [The inference engine and runtime scheduling](18-inference-engine.md): chat with the model, then cut overhead. **Build phase 10.**
 
-### Part 6: Evaluation and release
+### Part 6: Tuning, evaluation and release
 
-20. [Triton on NVIDIA Tensor Cores](20-triton-on-tensor-cores.md): the same kernels on a T4. **Build phase 12** (gate G7).
-21. [Verification and testing](21-verification-and-testing.md): every correctness check in one place.
-22. [Benchmark methodology](22-benchmark-methodology.md): how to get numbers you can trust.
-23. [Final evaluation and release](23-final-evaluation-and-release.md): the final run and report. **Build phase 13.** The project is done.
+19. [Autotuning](19-autotuning.md): let the computer pick the best settings. **Build phase 11 (optional).** Skip it if you like; the engine already works without it.
+20. [Verification and testing](20-verification-and-testing.md): every correctness check in one place.
+21. [Benchmark methodology](21-benchmark-methodology.md): how to get numbers you can trust.
+22. [Final evaluation and release](22-final-evaluation-and-release.md): the final run and report. **Build phase 12.** The project is done.
 
 ## Phases you can do early
 
-Three phases don't depend on the kernel work, so you can take them out of order for a change of pace:
+Two phases don't depend on the kernel work, so you can take them out of order for a change of pace:
 
-- Phase 9 (chapter 17) needs only phase 1.
-- Phase 12 (chapter 20) needs only phase 3.
+- Phase 8 (chapter 16) needs only phase 1.
 - Phase 6 (chapter 14) can start after phase 1, though it reads more easily after chapter 10.
 
-![Phase order, and the phases that can run early](diagrams/23-phase-order.drawio.svg)
+![Phase order, and the phases that can run early](diagrams/22-phase-order.drawio.svg)
 
 ## Where the code goes
 
