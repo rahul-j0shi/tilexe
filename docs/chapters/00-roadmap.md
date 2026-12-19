@@ -6,7 +6,7 @@ This is the path through the TileXe blueprint (`docs/tilexe_blueprint.md`), one 
 
 Read the chapters in order. Some chapters end with a **Build** section: that is a blueprint phase to complete before you read on. Each phase ends with a check that tells you it's done, and seven of those checks are **decision gates** (G1 to G7) that can change the plan if they fail. Chapters without a Build section teach the ideas the next build needs.
 
-Every chapter starts with its prerequisites and ends with two review questions. If you can answer them, move on.
+Every chapter starts with its prerequisites and ends with two review questions. If you can answer them, move on. If a word stops you, look it up in the [glossary](glossary.md).
 
 ![The learning path: six parts, each builds on the ones before](diagrams/00-learning-path.drawio.svg)
 
@@ -63,9 +63,15 @@ Three phases don't depend on the kernel work, so you can take them out of order 
 
 ![Phase order, and the phases that can run early](diagrams/23-phase-order.drawio.svg)
 
+## Where the code goes
+
+All the code lives in one repo, laid out as in blueprint section 4. You create each folder in the phase that first needs it:
+
+![Where the code goes: each folder, and the phase that fills it](diagrams/00-repo-map.drawio.svg)
+
 ## Working habits
 
-Keep everything in one repo, laid out as in blueprint section 4, and create folders only when you need them. Use seeded random inputs, so a run gives the same numbers every time and a failure can be replayed. Commit after each working step.
+Use seeded random inputs, so a run gives the same numbers every time and a failure can be replayed. Commit after each working step.
 
 At the end of each phase:
 
