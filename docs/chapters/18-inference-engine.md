@@ -15,7 +15,7 @@ Sampling options: greedy (tests), and temperature, top-k, top-p (chat). Stream e
 
 At decode, each token needs hundreds of tiny kernel launches. Python and the driver add a little time to each. Four fixes:
 
-1. **Fuse the graph** using chapter 13's fusion plan. Count launches per token before and after, and report the **time saved**, not only the count.
+1. **Fuse the graph** using chapter 13's fusion plan: write the fused kernels by hand and add them to the ops interface as fused operations (the `torch` backend just does the unfused steps in a row). Count launches per token before and after, and report the **time saved**, not only the count.
 2. **Pre-bind kernel arguments:** set each kernel's buffers once with `set_args`, instead of passing them again on every launch.
 3. **Reuse buffers** instead of allocating new ones.
 4. **Don't wait after each kernel.** Queue them all, and wait once per token with `queue.finish()`, which waits for everything queued so far.
@@ -31,7 +31,7 @@ Idea: prefill on the GPU (it's good at that), decode on the CPU. But on an Iris 
 ## Engine interface
 
 ```bash
-python -m tilexe.engine.chat --model Qwen/Qwen3-0.6B --dtype int8
+python -m tilexe.engine.chat --model Qwen/Qwen3-0.6B --dtype int8 --kernels opencl
 tilexe chat          # the same, through the tilexe command
 ```
 
@@ -41,9 +41,9 @@ and in Python, `engine.generate(messages, ...)`, which also reports stats: time 
 
 Generation loop and sampling, graph fusion with launch counts, host-overhead fixes, the hybrid test, and the chat CLI.
 
-Every kernel runs on a sensible default configuration (tile sizes and so on). Chapter 19's optional autotuner can tune them later.
+The engine runs on the `opencl` backend, your hand-written kernels. Your compiler's kernels join it in chapter 22 (phase 12), whether or not the compiler is finished yet. Every kernel runs on a sensible default configuration (tile sizes and so on). Chapter 19's optional autotuner can tune them later.
 
-**Done when (phase 10 gate):** 0.6B int8 chats coherently, and launches per token are reduced.
+**Done when (phase 10 gate):** 0.6B int8 chats coherently on `opencl`, and launches per token are reduced.
 
 ## Review questions
 

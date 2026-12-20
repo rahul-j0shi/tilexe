@@ -59,6 +59,8 @@ Two phases don't depend on the kernel work, so you can take them out of order fo
 - Phase 8 (chapter 16) needs only phase 1.
 - Phase 6 (chapter 14) can start after phase 1, though it reads more easily after chapter 10.
 
+The compiler (Part 4) and the engine (Part 5) also don't wait for each other. The engine reaches kernels only through the ops interface (chapter 17), so it runs on your hand-written kernels first, and the compiler's kernels join it in phase 12. If the compiler gets stuck, read Part 5 first and come back.
+
 ![Phase order, and the phases that can run early](diagrams/22-phase-order.drawio.svg)
 
 ## Where the code goes

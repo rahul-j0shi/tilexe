@@ -49,6 +49,8 @@ The easy Python description is written in terms of **tiles**: small rectangular 
 3. **An inference engine:** loads Qwen3 and chats with you using TileXe's kernels. ("Inference" just means running a trained model, as opposed to training it.)
 4. **A benchmark suite:** careful, repeatable speed and accuracy measurements.
 
+They aren't four separate projects. They're layers of one program, joined at one seam: the engine never launches a kernel itself. It asks for named operations ("multiply these matrices", "normalize this row"), and a **kernel backend** supplies them. There are three: plain PyTorch on the CPU (the reference), your hand-written OpenCL kernels, and the kernels your compiler generates. So "how much faster are my kernels?" is one switch: run the same model with `--kernels torch`, then `--kernels opencl`, then `--kernels tilexe`. Chapter 17 builds this.
+
 All four come together as one command, `tilexe`: `tilexe doctor` checks a laptop, `tilexe convert` prepares the model, `tilexe chat` talks to it, and `tilexe bench` measures the machine. You add each part as you build it.
 
 ## System overview
@@ -61,6 +63,7 @@ The Triton part is a **reference**: Triton is a well-known tile language that ca
 
 - Every kernel gives the same answer as a trusted reference (PyTorch).
 - Your compiler's matmul is at least 80% as fast as your best hand-written one.
+- The model runs on your compiler's kernels and still gives the right answers, at least 80% as fast as on your hand-written ones.
 - Qwen3-0.6B chats coherently on the laptop's GPU. (The bigger Qwen3-1.7B is a stretch goal at the end.)
 - Every number you claim can be reproduced from a fresh copy of the repo.
 

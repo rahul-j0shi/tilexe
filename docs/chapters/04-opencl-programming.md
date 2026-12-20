@@ -89,6 +89,10 @@ Timing with a stopwatch on the host includes waiting, Python overhead and queuei
 
 Never trust a GPU result you haven't checked. Compute the same thing with NumPy (Python's standard array library) or PyTorch on the CPU and compare, as the last lines of the host program do. For vector add they should match exactly. For harder kernels you'll allow a tiny difference (a **tolerance**, chapter 20).
 
+## The runtime
+
+Every kernel from here on is launched the same way, so wrap the steps above into a few small classes: `Device`, `Buffer` (with a pool, so buffers are reused, not reallocated), `Kernel` with a `launch`, and profiling through events. Add one more thing: save each compiled kernel on disk, keyed by a hash of its source, the build options, the device name and the driver version, so the next run doesn't compile it again. Your hand-written kernels, the engine and, later, the compiler's kernels all go through this one runtime.
+
 ## Why OpenCL
 
 Intel also offers SYCL and Level Zero. The blueprint picks OpenCL because the runtime is a small package, it exposes everything you need (sub-groups, shared local memory, Intel's fast block reads), and the alternatives either need a multi-gigabyte toolkit or rely on matrix hardware Iris Xe doesn't have.
@@ -97,9 +101,10 @@ Intel also offers SYCL and Level Zero. The blueprint picks OpenCL because the ru
 
 1. Write `bench/probe.py`: use pyopencl to read the device name, compute units, clock, global and local memory, max work-group size, sub-group sizes and extensions. Add CPU model, RAM size and type, kernel and driver versions.
 2. Run the vector-add kernel above with profiling on. Compare against NumPy. Print the kernel time from the event.
-3. Check Triton's interpreter works on the laptop: `TRITON_INTERPRET=1` with a tiny vector add (you'll learn Triton in chapter 8; for now just confirm it runs).
-4. Save everything to `results/<run>/system_info.json`.
-5. Start `tilexe/cli.py` with a `doctor` command that runs this probe and prints how to fix anything missing (no GPU found, not in the `render` group, an extension missing). Later phases add `bench`, `compile`, `convert` and `chat` to the same command.
+3. Wrap it into the runtime classes above (`tilexe/runtime/`), with the on-disk cache, and run the vector add again through them.
+4. Check Triton's interpreter works on the laptop: `TRITON_INTERPRET=1` with a tiny vector add (you'll learn Triton in chapter 8; for now just confirm it runs).
+5. Save everything to `results/<run>/system_info.json`.
+6. Start `tilexe/cli.py` with a `doctor` command that runs this probe and prints how to fix anything missing (no GPU found, not in the `render` group, an extension missing). Later phases add `bench`, `compile`, `convert` and `chat` to the same command.
 
 **Done when (phase 1 gate):** device listed, vector add correct, profiling events give a time.
 

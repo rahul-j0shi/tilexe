@@ -61,16 +61,11 @@ Here is vector add at all three levels. The IR format is yours to design; this i
 
 ![One kernel at three levels: DSL, tile IR, naive OpenCL C (vector add, BLOCK = 1024)](diagrams/14-lowering-example.drawio.svg)
 
-## The runtime
-
-Wrap what you did by hand in chapter 4 into small classes: `Device`, `Buffer` (with a pool, so buffers are reused, not reallocated), `Kernel` with a `launch`, and profiling through events.
-
 ## Build: phase 6
 
-1. Runtime classes.
-2. IR types and ops; verifier; printer.
-3. The `@tilexe.kernel` decorator: AST → IR, with tile sizes as compile-time constants.
-4. Naive lowering to OpenCL C.
+1. IR types and ops; verifier; printer.
+2. The `@tilexe.kernel` decorator: AST → IR, with tile sizes as compile-time constants.
+3. Naive lowering to OpenCL C, built and launched through the runtime from chapter 4.
 
 **Done when (phase 6 gate):** vector add, softmax and matmul compile end to end, run correctly, and their IR prints.
 

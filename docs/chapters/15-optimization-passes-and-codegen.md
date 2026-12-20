@@ -42,21 +42,21 @@ Each pass can be turned off (`TILEXE_DISABLE_PASSES=fuse,slm`). Turning one off 
 ## Code generation and caching
 
 - One OpenCL source per combination of tile sizes and dtypes, named from them (`matmul_f16_BM64_BN64_BK16`).
-- The driver compiles it the first time (JIT). Save the compiled result on disk, keyed by a hash of the source, build options, device name and driver version, so the next run starts instantly.
+- The driver compiles it the first time (JIT). The runtime from chapter 4 saves the compiled result on disk, keyed by a hash of the source, build options, device name and driver version, so the next run starts instantly.
 - Debug switches let you print the IR and the OpenCL (`TILEXE_DUMP_IR=1`, `TILEXE_DUMP_CL=1`) or skip the cache.
 
 ![Compile once, then load from disk](diagrams/15-kernel-cache.drawio.svg)
 
 ## Scope control
 
-The biggest risk to this project is the compiler growing forever. The blueprint's limits: one device, fixed tile shapes, only the ops Qwen3 needs. Get the **vertical slice** (matmul, softmax, RMSNorm) fully working first. Any kernel the compiler can't produce yet stays hand-written in the engine, and the report says so.
+The biggest risk to this project is the compiler growing forever. The blueprint's limits: one device, fixed tile shapes, only the ops Qwen3 needs. Get the **vertical slice** (matmul, softmax, RMSNorm) fully working first. Any kernel the compiler can't produce yet stays hand-written: the engine keeps using your OpenCL version of it (chapter 17's `opencl` backend), and the report says so.
 
 ## Build: phase 7
 
 Implement the passes in order, with switches and golden-file tests, starting from matmul.
 
 **Done when (phase 7 gate):** generated matmul ≥ 80% of your best hand-written one.
-**Gate G4 (the minimum):** at least 60%. If not, freeze the compiler as a prototype, use hand-written kernels in the engine, and report the measured gap.
+**Gate G4 (the minimum):** at least 60%. If not, freeze the compiler as a prototype, keep the engine on your hand-written kernels, and report the measured gap.
 
 ![Phase 7 gates: generated matmul against your best hand-written one](diagrams/15-phase7-gates.drawio.svg)
 

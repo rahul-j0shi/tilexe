@@ -42,6 +42,7 @@ Every technical word used in the chapters, in plain words, with the chapter that
 | IR (intermediate representation) | The compiler's own internal list of operations | 14 |
 | JIT (just-in-time) | Compiling code while the program runs, the first time it's needed | 4 |
 | Kernel | A small function the GPU runs many times at once, each copy on different data | 1, 3 |
+| Kernel backend | One complete set of kernels behind the ops interface: `torch` (PyTorch on the CPU), `opencl` (hand-written) or `tilexe` (generated) | 17 |
 | KV cache | Stored keys and values of earlier tokens, so attention doesn't recompute them | 11 |
 | Layout | Which work-item holds which elements of a tile | 15 |
 | Logits | The model's score for every possible next token | 11 |
@@ -51,6 +52,7 @@ Every technical word used in the chapters, in plain words, with the chapter that
 | Median | The middle value of a sorted list. Used instead of the average because one slow run can't drag it | 6 |
 | Memory-bound | Limited by how fast memory delivers data | 6 |
 | OpenCL | A standard way to run code on GPUs from many makers. TileXe's target | 4 |
+| Ops interface | The list of named operations the engine calls instead of launching kernels itself, so any kernel backend can supply them | 17 |
 | Pass | One step of the compiler that reads the IR and rewrites it into something better | 15 |
 | Perplexity | How surprised the model is by real text. Lower is better | 20 |
 | Prefill | Reading the whole prompt in one go, before generating | 11 |

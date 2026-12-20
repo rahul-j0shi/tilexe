@@ -11,7 +11,7 @@ You've been checking answers since chapter 4. This chapter puts all those checks
 | --- | --- | --- |
 | 1 Kernel | does each kernel match PyTorch fp32? | unit tests, every change |
 | 2 Pass | does each compiler pass keep the answer and the expected IR? | golden files, each pass on/off |
-| 3 Differential | do TileXe, hand-written OpenCL and PyTorch agree on the same input? | before each benchmark |
+| 3 Differential | do the `tilexe`, `opencl` and `torch` backends agree on the same input, operation by operation? | phase 12, then before each benchmark |
 | 4 Layer | does every layer's hidden state match Hugging Face? | layer diff (ch. 17) |
 | 5 End to end | do logits, top token and greedy text match? | phases 9, 10, 12 |
 | 6 Quality | is the model still as good? | perplexity and a prompt set |

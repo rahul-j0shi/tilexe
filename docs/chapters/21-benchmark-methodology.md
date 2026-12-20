@@ -37,7 +37,7 @@ Kernel time, GFLOPS, GB/s, roofline fraction, arithmetic intensity, and for the 
 
 ## Baselines
 
-- **PyTorch on the CPU:** the simple reference.
+- **The engine on its `torch` backend:** the same model, weights and sampler as your GPU runs, with PyTorch on the CPU doing the maths. The gap to `opencl` and `tilexe` is exactly what your kernels are worth (chapter 17).
 - **llama.cpp:** a widely used, well-tuned engine, run on the same laptop with the same prompts, in its CPU build and its Vulkan build (Vulkan is another way to program GPUs, which llama.cpp uses on Intel). Its Q8_0 format uses groups of 32 weights; TileXe uses 128. **Say this next to every comparison.**
 - **Hugging Face transformers on the CPU:** the naive reference.
 

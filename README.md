@@ -47,8 +47,10 @@ New to GPUs, kernels or compilers? The [roadmap](docs/chapters/00-roadmap.md) te
 
 1. **Kernel library** — the same kernels written in Triton (checked in its CPU interpreter) and in hand-tuned OpenCL for Iris Xe.
 2. **Compiler** — a Python DSL with a tile IR, optimization passes and an OpenCL C backend, plus an optional autotuner.
-3. **Inference engine** — loads Qwen3 from Hugging Face, quantizes it, and generates text using TileXe kernels.
+3. **Inference engine** — loads Qwen3 from Hugging Face, quantizes it, and generates text through a switchable kernel backend: PyTorch on the CPU, the hand-written OpenCL kernels, or the TileXe-generated ones.
 4. **Benchmark and evaluation suite** — roofline, kernel, model and quality measurements with reproducible reports.
+
+These are layers of one program, not separate projects. The engine never launches kernels itself; it calls named operations that a backend supplies, so the same model runs with `--kernels torch`, `opencl` or `tilexe`, and the difference between those runs is exactly what each set of kernels is worth.
 
 ## What you'll learn
 
@@ -65,7 +67,7 @@ New to GPUs, kernels or compilers? The [roadmap](docs/chapters/00-roadmap.md) te
 
 ## Plan
 
-The work is split into twelve phases. Each phase ends with a **gate**: a check that must pass before you rely on that phase. The colours group phases into tracks (hand-written OpenCL kernels, the compiler, the model and engine, and the Triton reference), and an arrow means the phase it points to waits for the earlier phase's gate. Phase 11, autotuning, is optional. Details are in [section 5 of the blueprint](docs/tilexe_blueprint.md#5-phased-execution-plan).
+The work is split into twelve phases. Each phase ends with a **gate**: a check that must pass before you rely on that phase. The colours group phases into tracks (hand-written OpenCL kernels, the compiler, the model and engine, and the Triton reference), and an arrow means the phase it points to waits for the earlier phase's gate. Phase 11, autotuning, is optional. The compiler (phases 6 and 7) and the engine (phases 8 to 10) don't wait for each other: the engine runs on the hand-written kernels first, and the generated kernels join it in phase 12. Details are in [section 5 of the blueprint](docs/tilexe_blueprint.md#5-phased-execution-plan).
 
 ![TileXe 12-phase plan](docs/tilexe-plan.drawio.svg)
 
