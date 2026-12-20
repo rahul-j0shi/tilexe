@@ -402,7 +402,7 @@ Every kernel is an operation in the ops interface (section 3) and exists in four
 
 These follow from each model's `config.json` (16 query heads and 8 KV heads of dimension 128, so the query width is 2048 in both). The LM head alone moves 156M weights per token in the 0.6B model (311M in 1.7B).
 
-**What bounds each regime.** With `M = 1`, a matmul does 2 FLOPs per weight read, which is 2 FLOP/byte for fp16 weights and 1 for int8, far below any ridge point: decode is bandwidth-bound and the metric is GB/s. At `M = 512`, each weight is reused 512 times, so prefill is compute-bound and the metric is GFLOPS.
+**What bounds each regime.** With `M = 1`, a matmul does 2 FLOPs per weight read, which is 1 FLOP/byte for fp16 weights (2 bytes each) and 2 for int8 (1 byte each), far below any ridge point: decode is bandwidth-bound and the metric is GB/s. At `M = 512`, each weight is reused 512 times, so prefill is compute-bound and the metric is GFLOPS.
 
 ### Catalog
 

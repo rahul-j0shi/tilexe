@@ -1,35 +1,27 @@
 # Chapter 4: OpenCL programming
 
-**Prerequisites:** chapter 3 (kernel, work-item, work-group).
-**Blueprint coverage:** section 3 (design decisions), section 4 (repo, conventions), phase 1.
+*You need: chapter 3. Blueprint: sections 3 and 4, phase 1.*
 
-Chapter 3 said a kernel runs on many work-items. But your program starts on the CPU. How does it hand work to the GPU? Through **OpenCL**.
+Your program starts on the CPU; the workers live on the GPU. **OpenCL**, a standard way to talk to GPUs from many makers, carries the work across. You'll drive it from Python with a library called **pyopencl**.
 
 ## Host and device
 
-- The **host** is the CPU side: your Python program.
-- The **device** is the GPU.
-
-The host's job: prepare data, send the kernel, say "go", wait, read the result.
+The CPU side, your Python program, is the **host**. The GPU is the **device**. The host prepares data, sends the kernel, says "go", waits, and collects the result.
 
 ![The host (Python on the CPU) hands work to the device (GPU)](diagrams/04-host-and-device.drawio.svg)
 
-## Core OpenCL objects
-
-OpenCL is a standard way to talk to GPUs from many vendors. You'll use it from Python through **pyopencl**.
-
 | Piece | What it is |
 | --- | --- |
-| Device | The GPU you picked |
-| Context | Your session with that device |
-| Buffer | A block of memory the kernel can read or write |
-| Program | Kernel source code, compiled by the driver |
-| Command queue | The line of jobs you've sent, run in order |
-| Event | A receipt for one job, with its start and end times |
+| Device | the GPU you picked |
+| Context | your session with that device |
+| Buffer | a block of memory a kernel can read or write |
+| Program | kernel source code, compiled by the driver |
+| Command queue | the line of jobs you've sent, run in order |
+| Event | a receipt for one job, stamped with its start and end times |
 
-Kernels are written in **OpenCL C**, a small C dialect. The driver compiles it **while your program runs**, the first time you use it. Compiling at the last moment is called **JIT** (just-in-time). This is why TileXe can generate code and run it straight away.
+Kernels are written in **OpenCL C**, a small dialect of C. The driver compiles them while your program runs, the first time each is used. That's **JIT** (just-in-time) compilation, and it's what makes TileXe possible: a program can write kernel source as text and run it a moment later.
 
-## First kernel: vector addition
+## Your first kernel
 
 ```c
 __kernel void add(__global const float* a,
@@ -40,17 +32,13 @@ __kernel void add(__global const float* a,
 }
 ```
 
-- `__kernel` marks a function the host can launch.
-- `__global` means "this pointer is in main memory".
-- `get_global_id(0)` gives each work-item its own number.
+`__kernel` marks a function the host can launch. `__global` means the pointer leads to main memory. `get_global_id(0)` gives each work-item its own number.
 
-The host launches it with a **global size** (total work-items, e.g. 1,048,576) and a **local size** (work-items per work-group, e.g. 256). Together these are the **launch grid**. Keep the global size a multiple of the local size; this kernel has no bounds check, so it also has to equal the array length.
+You launch it with a **global size** (total work-items, say 1,048,576) and a **local size** (work-items per work-group, say 256). Together they're the **launch grid**. This kernel doesn't check bounds, so the global size must equal the array length and be a multiple of the local size.
 
 ![Vector add: work-item i computes c(i) = a(i) + b(i)](diagrams/04-vector-add.drawio.svg)
 
 ## The host program
-
-This is the whole host side in Python, with pyopencl. Each line is one of the objects in the table above.
 
 ```python
 import numpy as np
@@ -81,36 +69,30 @@ assert np.array_equal(c, a + b)              # check against NumPy
 print("kernel time:", (event.profile.end - event.profile.start) / 1e6, "ms")
 ```
 
-## Profiling with device events
+**Time on the device's clock.** A stopwatch on the host also counts Python and queueing. With profiling on, each event records when the GPU started and finished the kernel; `end − start` is the true kernel time. Every speed number in TileXe comes from it.
 
-Timing with a stopwatch on the host includes waiting, Python overhead and queueing. Instead, turn on profiling on the queue; each event then records exactly when the GPU **started and finished** the kernel. `end − start` is the true kernel time. Every speed number in TileXe comes from this.
-
-## Validating results
-
-Never trust a GPU result you haven't checked. Compute the same thing with NumPy (Python's standard array library) or PyTorch on the CPU and compare, as the last lines of the host program do. For vector add they should match exactly. For harder kernels you'll allow a tiny difference (a **tolerance**, chapter 20).
+**Check every answer.** Compute the same thing on the CPU with **NumPy** (Python's standard array library) and compare. Vector add must match exactly. Harder kernels get a small allowed difference, a **tolerance**, because the GPU adds numbers in a different order.
 
 ## The runtime
 
-Every kernel from here on is launched the same way, so wrap the steps above into a few small classes: `Device`, `Buffer` (with a pool, so buffers are reused, not reallocated), `Kernel` with a `launch`, and profiling through events. Add one more thing: save each compiled kernel on disk, keyed by a hash of its source, the build options, the device name and the driver version, so the next run doesn't compile it again. Your hand-written kernels, the engine and, later, the compiler's kernels all go through this one runtime.
+Every kernel from now on is launched the same way, so wrap the steps above into a few small classes: `Device`, `Buffer` (pooled, so buffers are reused), `Kernel` with a `launch`, and profiling through events. Also save each compiled kernel to disk, keyed by its source, build options, device name and driver version, so it's never compiled twice. This is the **runtime**. Hand-written kernels, the engine and the compiler's kernels all go through it.
 
-## Why OpenCL
-
-Intel also offers SYCL and Level Zero. The blueprint picks OpenCL because the runtime is a small package, it exposes everything you need (sub-groups, shared local memory, Intel's fast block reads), and the alternatives either need a multi-gigabyte toolkit or rely on matrix hardware Iris Xe doesn't have.
+Why OpenCL and not Intel's SYCL or Level Zero? Its runtime is a small package, it exposes everything needed here (sub-groups, shared local memory, fast block reads), and the alternatives need a multi-gigabyte toolkit or matrix hardware Iris Xe lacks.
 
 ## Build: device probe (phase 1, part 2)
 
-1. Write `bench/probe.py`: use pyopencl to read the device name, compute units, clock, global and local memory, max work-group size, sub-group sizes and extensions. Add CPU model, RAM size and type, kernel and driver versions.
-2. Run the vector-add kernel above with profiling on. Compare against NumPy. Print the kernel time from the event.
-3. Wrap it into the runtime classes above (`tilexe/runtime/`), with the on-disk cache, and run the vector add again through them.
-4. Check Triton's interpreter works on the laptop: `TRITON_INTERPRET=1` with a tiny vector add (you'll learn Triton in chapter 8; for now just confirm it runs).
+1. Write `bench/probe.py`: through pyopencl, record the device name, compute units, clock, global and local memory, maximum work-group size, sub-group sizes and extensions, plus the CPU model, RAM size and type, kernel and driver versions.
+2. Run the vector add with profiling, check it against NumPy, print the kernel time.
+3. Wrap it into the runtime (`tilexe/runtime/`) with the disk cache, and run it again through that.
+4. Confirm Triton's CPU mode starts: `TRITON_INTERPRET=1` with a tiny vector add (Triton itself comes in chapter 8).
 5. Save everything to `results/<run>/system_info.json`.
-6. Start `tilexe/cli.py` with a `doctor` command that runs this probe and prints how to fix anything missing (no GPU found, not in the `render` group, an extension missing). Later phases add `bench`, `compile`, `convert` and `chat` to the same command.
+6. Start `tilexe/cli.py` with a `doctor` command that runs the probe and explains how to fix anything missing. Later phases add `bench`, `compile`, `convert` and `chat`.
 
-**Done when (phase 1 gate):** device listed, vector add correct, profiling events give a time.
+**Done when (phase 1 gate):** the device is listed, vector add is correct, and events give a time.
 
 ![Phase 1, second half: prove the GPU works and record the machine](diagrams/04-phase1-build.drawio.svg)
 
-## Review questions
+## Before you go on
 
-- Why is the kernel compiled at run time rather than ahead of time?
-- Why use event timestamps instead of timing on the host?
+- Why time a kernel with device events rather than a host stopwatch?
+- What does JIT compilation make possible?

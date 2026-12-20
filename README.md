@@ -1,84 +1,87 @@
 # TileXe
 
-TileXe is a tile-level kernel compiler for Intel Iris Xe that runs Qwen3-0.6B on its own generated kernels, with matching Triton kernels, run in Triton's CPU interpreter, as the answer key. Everything runs on one laptop.
+**Learn how AI models really run, by building the code that runs one on your own laptop's graphics chip.**
 
-**In plain words.** An AI chat model is a very long list of numbers (its *weights*) plus a recipe for combining them with the text it's given. Running the recipe is almost entirely one tiny step: multiply two numbers and add the result to a running total, billions of times for every word it writes. So the whole question of how fast a model runs becomes: **how fast can this machine do billions of multiply-adds, and how fast can it fetch the numbers it needs?**
+## What it is
 
-An ordinary laptop already has the right tool for that job. Its built-in graphics chip (here, Intel Iris Xe) has hundreds of small workers that can all do the same multiply-add at the same time. TileXe is a program that writes the code those workers run. Each piece of that code is a *kernel*, and TileXe writes kernels in terms of *tiles*, small blocks cut from big tables of numbers, so the workers can reuse numbers instead of fetching them again. TileXe then uses those kernels to run a small chat model, Qwen3-0.6B, on the laptop, and measures how fast and how accurate it is.
+An AI chat model is a huge list of numbers plus a recipe for combining them with your words. Running the recipe is almost all one tiny step, multiply two numbers and add the result to a total, repeated billions of times for every word it writes.
 
-Anyone can install it and use it, or build it from the chapters to learn why GPU code is fast or slow.
+Most laptops already have a chip built for exactly that kind of repetitive maths: the graphics chip, or **GPU**. TileXe is a project to write the code that GPU runs. Each small piece of that code is called a **kernel**. You'll:
+
+1. write kernels by hand and learn what makes them fast or slow;
+2. build a small **compiler**, a program that writes those kernels for you from a few lines of Python;
+3. use them to run a real, freely available chat model, **Qwen3-0.6B**, and chat with it;
+4. measure everything carefully, so every speed claim can be checked and explained.
+
+These four parts are one program. The chat engine can run on plain PyTorch, on your hand-written kernels, or on your compiler's kernels, chosen with a single switch, so you can see exactly what your own code is worth.
+
+## Why it exists
+
+Most guides to GPU programming assume an expensive NVIDIA graphics card or a paid cloud machine. Most people have neither. They have an ordinary laptop with Intel graphics, which is perfectly able to run a small model if someone writes the code for it.
+
+TileXe was made by someone with exactly that laptop, to learn how custom kernels, compilers and AI inference work from the ground up, using only what's already on the desk. It's shared so that anyone in the same position can do the same.
 
 ## Who it's for
 
-Anyone with an ordinary Intel laptop who wants to understand GPU kernels, compilers and LLM inference by building and using a real one, for fun, for study or for a portfolio. You don't need a gaming GPU, a cloud account or any paid service, and you don't need a GPU or machine-learning background: Python and basic programming are enough.
+Anyone with an Intel laptop who wants to understand how AI runs on hardware: for curiosity, for study, or to show in a portfolio. You need basic Python. You don't need any background in GPUs, compilers or machine learning; the [chapters](docs/chapters/00-roadmap.md) start from zero and explain every idea where it first appears.
 
-## Hardware it targets
+## What's included
 
-| | Target |
-| --- | --- |
-| Graphics | Intel Iris Xe (the integrated GPU in 11th to 13th generation Core laptops) |
-| RAM | 16 GB |
-| Disk | About 10 GB free |
-| OS | Ubuntu 24.04 |
-| Tested on | i7-1355U, 16 GB, Ubuntu 24.04 |
+- **22 chapters** that teach every idea from first principles, with diagrams, and say what to build after each one.
+- **The project plan** ([blueprint](docs/tilexe_blueprint.md)): 12 phases, each with a check that says it's done.
+- **When it's built:** the hand-written kernels, the compiler, the chat engine, the benchmarks, and one `tilexe` command that checks your laptop, converts the model, chats and measures.
 
-Other Iris Xe laptops should work; `tilexe doctor` reports what differs on a given machine, and measured numbers will differ too. Windows, macOS, and discrete or NVIDIA GPUs are not supported.
+## What it does not do
 
-## Quick start (planned)
+- It won't be faster than professional tools such as llama.cpp. It aims to explain *why* they're faster.
+- It doesn't train or fine-tune models, or serve many users at once.
+- It runs one small model (Qwen3-0.6B). The 1.7B version is an optional extra at the end; anything over 2B is out of scope.
+- It needs no NVIDIA card, cloud account or paid service, and doesn't support them either.
+- Windows and macOS aren't supported.
 
-The code is being built phase by phase, so these commands are the planned interface, not working yet:
+## What to expect, honestly
 
-```bash
-git clone https://github.com/rahul-j0shi/tilexe && cd tilexe
-make env                                     # virtual environment with pinned packages (system setup: docs/install.md)
-tilexe doctor                                # is the Iris Xe visible, and is anything missing?
-tilexe convert Qwen/Qwen3-0.6B --dtype int8  # download and convert the model locally
-tilexe chat                                  # chat with it on the GPU
-tilexe bench --quick                         # measure the laptop in a few minutes
-```
-
-`tilexe compile examples/matmul.py --dump-ir --dump-cl` shows one kernel going through the compiler. Model weights are never redistributed; `convert` fetches them from Hugging Face.
-
-## Learn by building it
-
-New to GPUs, kernels or compilers? The [roadmap](docs/chapters/00-roadmap.md) teaches everything from first principles in 22 short chapters with diagrams, and tells you what to build after each one, from setting up the laptop to the final release. Unfamiliar words are in the [glossary](docs/chapters/glossary.md).
-
-## What's inside
-
-1. **Kernel library** — the same kernels written in Triton (checked in its CPU interpreter) and in hand-tuned OpenCL for Iris Xe.
-2. **Compiler** — a Python DSL with a tile IR, optimization passes and an OpenCL C backend, plus an optional autotuner.
-3. **Inference engine** — loads Qwen3 from Hugging Face, quantizes it, and generates text through a switchable kernel backend: PyTorch on the CPU, the hand-written OpenCL kernels, or the TileXe-generated ones.
-4. **Benchmark and evaluation suite** — roofline, kernel, model and quality measurements with reproducible reports.
-
-These are layers of one program, not separate projects. The engine never launches kernels itself; it calls named operations that a backend supplies, so the same model runs with `--kernels torch`, `opencl` or `tilexe`, and the difference between those runs is exactly what each set of kernels is worth.
-
-## What you'll learn
-
-- How tile-level programming maps to work-items, sub-groups and shared memory on a GPU without matrix hardware.
-- A real tile language (Triton), well enough to write reference kernels, and then how to build a tile compiler from scratch.
-- How to produce measured, reproducible numbers and explain them with a roofline model.
-
-## Non-goals
-
-- Beating llama.cpp or OpenVINO.
-- Training, fine-tuning or serving many users.
-- Running Triton on Iris Xe (unsupported), or anything that needs an NVIDIA GPU or a cloud notebook.
-- Models above 2B parameters. Qwen3-1.7B is a stretch goal once 0.6B works.
-
-## Plan
-
-The work is split into twelve phases. Each phase ends with a **gate**: a check that must pass before you rely on that phase. The colours group phases into tracks (hand-written OpenCL kernels, the compiler, the model and engine, and the Triton reference), and an arrow means the phase it points to waits for the earlier phase's gate. Phase 11, autotuning, is optional. The compiler (phases 6 and 7) and the engine (phases 8 to 10) don't wait for each other: the engine runs on the hand-written kernels first, and the generated kernels join it in phase 12. Details are in [section 5 of the blueprint](docs/tilexe_blueprint.md#5-phased-execution-plan).
-
-![TileXe 12-phase plan](docs/tilexe-plan.drawio.svg)
-
-## Contributing (planned)
-
-Once `tilexe bench --quick` exists, anyone will be able to add a laptop's results to `results/community/` with a pull request, so others can compare machines. Problems are easiest to fix with the output of `tilexe doctor` attached.
-
-## License
-
-MIT. See [LICENSE](LICENSE).
+- **Reading your prompt** should be several times faster on the GPU than on the CPU.
+- **Writing the reply** probably won't be much faster than the CPU, perhaps not faster at all. The limit there is how fast memory can deliver numbers, not how fast the chip can compute, and the CPU and GPU share the same memory. The chapters explain this, and the project reports it rather than hiding it.
+- Every number is measured on one laptop and will differ on yours.
 
 ## Status
 
-Early stage — see the full project blueprint for architecture, phased execution plan and benchmark methodology: [docs/tilexe_blueprint.md](docs/tilexe_blueprint.md)
+**Planning stage. No code is written yet.** The chapters and the blueprint are complete; the code will be built phase by phase, following them. The commands below are the plan, not something you can run today.
+
+```bash
+git clone https://github.com/rahul-j0shi/tilexe && cd tilexe
+make env                                     # install the pinned Python packages
+tilexe doctor                                # is the GPU visible, and is anything missing?
+tilexe convert Qwen/Qwen3-0.6B --dtype int8  # download the model and convert it on your machine
+tilexe chat                                  # chat with it on the GPU
+tilexe bench --quick                         # measure your laptop in a few minutes
+```
+
+The model is always downloaded from its official source; converted model files are never shared.
+
+## Hardware
+
+| | |
+| --- | --- |
+| Graphics | Intel Iris Xe (built into 11th–13th generation Intel Core laptops) |
+| Memory | 16 GB |
+| Free disk | about 10 GB |
+| System | Ubuntu 24.04 |
+| Planned on | Intel Core i7-1355U, 16 GB, Ubuntu 24.04 |
+
+Other Iris Xe laptops should work; `tilexe doctor` will say what's different about yours.
+
+## The plan at a glance
+
+Twelve phases, each ending with a check that must pass before moving on. An arrow means "waits for". The compiler and the chat engine are built side by side; the engine starts on hand-written kernels, and the compiler's kernels join it at the end. Phase 11 is optional.
+
+![TileXe 12-phase plan](docs/tilexe-plan.drawio.svg)
+
+## Start here
+
+Read the [roadmap](docs/chapters/00-roadmap.md), then chapter 1.
+
+## License
+
+MIT. See [LICENSE](LICENSE). Once `tilexe bench --quick` exists, you'll be able to add your laptop's results to `results/community/` with a pull request.

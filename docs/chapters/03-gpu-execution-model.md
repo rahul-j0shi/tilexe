@@ -1,51 +1,46 @@
 # Chapter 3: GPU architecture and the execution model
 
-**Prerequisites:** chapters 1–2.
-**Blueprint coverage:** section 2 (hardware), section 13 (GPU terms), phase 1 (setup part).
+*You need: chapters 1 and 2. Blueprint: sections 2 and 13, phase 1 (setup).*
 
-Chapter 2 showed a matmul is millions of independent multiply-adds. Independent means they can all happen at the same time. That's what a GPU is for.
+A matmul, chapter 2 showed, is millions of multiply-adds, and none of them needs to wait for another. Work like that can all happen at once, if you have enough hands. A GPU is enough hands.
 
-## CPU and GPU on the reference laptop
+## Two chips sharing one memory
 
 | | CPU: i7-1355U | GPU: Iris Xe |
 | --- | --- | --- |
 | Workers | 10 cores, 12 threads | 96 **EUs** (execution units), each working on several numbers at once |
-| Style | Each core does its own thing | Many lanes do the same instruction together |
-| Memory | System RAM | **The same** system RAM (shared, no separate GPU memory) |
-
-The GPU being "integrated" means it shares RAM with the CPU. Good: no copying. Bad: they compete for the same memory speed.
+| Style | each core does its own thing | many lanes do the same instruction together |
+| Memory | system RAM | **the same** system RAM |
 
 ![A few clever workers versus many simple ones](diagrams/03-cpu-vs-gpu.drawio.svg)
 
-## Kernels
+Iris Xe is an **integrated** GPU: it lives on the same chip as the CPU and has no memory of its own. That is a blessing, since nothing has to be copied between them, and a constraint, since both compete for the same supply of data.
 
-As chapter 1 said, a **kernel** is a small function you write once, and the GPU runs it many times in parallel, each copy on different data.
+## A kernel, run a million times
 
-Example: add two vectors of 1 million numbers. The kernel is "I am worker number `i`; I compute `c[i] = a[i] + b[i]`." Launch it with 1 million workers. Done.
+A **kernel** is written once and run many times in parallel, each copy on its own piece of data. To add two vectors of a million numbers, the kernel says only: "I am worker number `i`; I compute `c[i] = a[i] + b[i]`." Launch a million workers and the job is done.
 
-## Execution hierarchy
+## How the workers are organised
 
-GPUs organise workers in three levels. Learn these now; everything later uses them.
+GPUs arrange their workers in three nested levels, and every chapter after this one speaks in their terms. (NVIDIA's CUDA uses different names for the same ideas, shown in brackets, because you'll meet them in other writing.)
 
-1. **Work-item:** one worker running one copy of the kernel. (CUDA calls it a *thread*.)
-2. **Sub-group:** 8, 16 or 32 work-items that run **in lockstep**, the same instruction at the same moment, like rowers in a boat. They can pass values to each other very cheaply. (CUDA: *warp*.)
-3. **Work-group:** a bigger team, made of several sub-groups. Members can share a small fast scratch memory and wait for each other (a **barrier**). (CUDA: *block*.)
+1. A **work-item** is one worker running one copy of the kernel. (*thread*)
+2. A **sub-group** is 8, 16 or 32 work-items that move **in lockstep**, executing the same instruction at the same moment, like rowers in one boat. Because they move together, they can pass values to each other almost for free. (*warp*)
+3. A **work-group** is a larger team of several sub-groups. Its members share a small, fast scratch memory, and they can stop at a **barrier**, a point where everyone waits until the whole team has arrived. (*block*)
 
-The whole launch is a grid of work-groups.
+A whole launch is a grid of work-groups.
 
 ![How GPU workers are organised (CUDA names in brackets)](diagrams/03-worker-hierarchy.drawio.svg)
 
-Why lockstep matters: if half a sub-group takes an `if` branch and half doesn't, both halves wait for each other. Keep neighbouring work-items doing the same thing.
+Lockstep has a price. If half a sub-group takes an `if` branch and half doesn't, the sub-group runs both paths one after the other, with half its rowers resting each time. Keep neighbouring work-items doing the same thing.
 
-## Matrix hardware, and why Iris Xe has none
+## The circuit Iris Xe doesn't have
 
-Many bigger GPUs have special circuits that multiply a whole small block of numbers in one instruction. NVIDIA calls them **Tensor Cores**. Iris Xe has none, so on an Iris Xe laptop a matmul is many ordinary multiply-adds, and making that fast is chapter 10's job. You'll see Tensor Cores mentioned a lot in GPU writing; this project doesn't need them.
-
-Iris Xe's closest thing is **DP4A**: one instruction that multiplies four pairs of int8 numbers and adds them up. Chapter 10 uses it.
+Many bigger GPUs carry special circuits that multiply a whole small block of numbers in a single instruction; NVIDIA calls them **Tensor Cores**. Iris Xe has none. On this laptop a matmul is nothing but ordinary multiply-adds, and making them fast is chapter 10's craft. The closest thing Iris Xe offers is **DP4A**: one instruction that multiplies four pairs of small whole numbers (int8) and adds up the results.
 
 ## Build: environment setup (phase 1, part 1)
 
-These are the commands from blueprint section 4, with what each part does.
+These are the commands from blueprint section 4, with what each one does.
 
 ```bash
 # 1. The GPU driver for OpenCL, the clinfo checker, build tools and a GPU monitor
@@ -73,14 +68,14 @@ pip freeze > requirements.lock       # record exact versions
 lscpu; free -h; df -h /; sudo dmidecode -t memory
 ```
 
-In the `clinfo` output, note the number of compute units, max clock, local memory size, sub-group sizes, and whether these extensions appear: `cl_khr_fp16` (fp16 maths), `cl_intel_subgroups` (sub-group tricks) and `cl_khr_integer_dot_product` (DP4A). Later chapters rely on all three.
+In the `clinfo` output, note the number of compute units, the maximum clock, the local memory size, the sub-group sizes, and whether three **extensions** (optional features a driver can offer) are present: `cl_khr_fp16` for fp16 maths, `cl_intel_subgroups` for sub-group tricks, and `cl_khr_integer_dot_product` for DP4A. Later chapters rely on all three.
 
 **Done when:** `clinfo` lists the Iris Xe.
-**If it doesn't (gate G1):** check the render group, kernel version and driver package; as a last resort use `pocl` (OpenCL on the CPU) so you can keep learning.
+**If it doesn't (gate G1):** a **gate** is a check that can change the plan. Check the `render` group, the kernel version and the driver package; as a last resort, install `pocl`, which runs OpenCL on the CPU, so you can keep learning while you fix the GPU.
 
 ![Phase 1, first half: get the machine ready](diagrams/03-phase1-setup.drawio.svg)
 
-## Review questions
+## Before you go on
 
 - What's the difference between a sub-group and a work-group?
 - Why does sharing RAM with the CPU help in one way and hurt in another?

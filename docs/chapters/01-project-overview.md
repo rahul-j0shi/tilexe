@@ -1,92 +1,65 @@
 # Chapter 1: Project overview
 
-**Prerequisites:** nothing. This chapter assumes no background.
-**Blueprint coverage:** section 1 (overview), section 3 (architecture).
+*You need: nothing yet. Blueprint: sections 1 and 3.*
 
-## Project summary
+Somewhere inside an ordinary laptop sits a chip that can do hundreds of things at once, and most of the time it is drawing windows. This project asks it to do something else: to think. You'll write the code that makes it run a real AI chat model, you'll measure every step, and by the end you'll know *why* it runs exactly as fast as it does.
 
-You are building a program that **writes fast code for a laptop's graphics chip**, and then using that code to **run a small AI chat model** on it.
+## What a language model really is
 
-That's TileXe. Everything else in the blueprint is either a piece of that program, or a way to check it works and measure how fast it is.
+Strip away the mystery and a language model like **Qwen3** (a family of free, openly published chat models) is two things: a very long list of numbers, called **weights**, and a recipe for combining them with your words.
 
-TileXe is open source. It's meant for anyone with an ordinary Iris Xe laptop who wants to learn how this works, for fun, for study or for a portfolio. Once it's built, anyone with a similar laptop can install it and use it.
-
-You need a laptop with an Intel Iris Xe GPU running Ubuntu, and basic Python. The [README](../../README.md#hardware-it-targets) has the details.
-
-## What a language model computes
-
-A language model like **Qwen3** (a family of free, openly published AI chat models) is, underneath, **a very long list of numbers** (called *weights*) plus **a recipe** for combining them with your input.
-
-- Qwen3-0.6B has about 0.6 billion numbers. Qwen3-1.7B has about 1.7 billion.
-- "Running the model" means: turn your text into numbers, then do the recipe, which is almost entirely **multiply two numbers and add the result to a running total**, billions of times.
-- At the end you get a score for every possible next word. Pick one, add it to the text, repeat.
-
-So the whole question of "how fast does the model run" becomes: **how fast can this machine do billions of multiply-adds, and how fast can it fetch the numbers it needs?**
+The recipe is almost all one tiny move: multiply two numbers, add the result to a running total. Do that billions of times and out comes a score for every possible next word. Pick one, add it to the text, and go again. Qwen3-0.6B, the model you'll run, has about 0.6 billion weights; its bigger sibling, Qwen3-1.7B, is a stretch goal at the end.
 
 ![Running a model = turn text into numbers, then multiply-add, again and again](diagrams/01-what-running-a-model-means.drawio.svg)
 
-## Why a GPU
+So the whole question of speed collapses into two smaller ones: **how fast can this machine multiply and add, and how fast can it fetch the numbers it needs?** Every chapter that follows is an answer to one of them.
 
-An Iris Xe laptop has two chips that can do maths. The numbers in these chapters come from the **reference laptop**, an i7-1355U with 16 GB of RAM:
+## Two chips, two temperaments
 
-- **CPU** (the i7-1355U): a few very clever workers (12 threads). Great at doing different things one after another.
-- **GPU** (the Iris Xe): hundreds of simple workers that all do the same thing at the same time. Built for drawing pixels, but "do the same multiply-add on millions of numbers" is exactly what a model needs.
+The laptop these chapters were written on, the **reference laptop**, has an Intel i7-1355U processor and 16 GB of memory. It holds two chips that can do maths:
 
-A small function that runs on the GPU, copied across many workers at once, is called a **kernel**. (Not the Linux kernel. Same word, different thing.)
+- the **CPU**, a handful of clever workers (12 at once) who are good at doing different things one after another;
+- the **GPU**, Intel's **Iris Xe** graphics, hundreds of simple workers who all do the same thing at the same moment.
+
+The GPU was built for pixels, but "do the same multiply-add on millions of numbers" is exactly a model's shape of work. A small function written for the GPU and copied across many workers at once is called a **kernel**. (Not the Linux kernel; same word, different thing.)
+
+To follow along you need a laptop with Iris Xe graphics running Ubuntu, and basic Python. The [README](../../README.md#hardware) has the details.
 
 ## Why build a compiler
 
-You *will* write kernels by hand first (chapter 10). But hand-written GPU code is long, fiddly and specific to one chip.
+You will write kernels by hand first, and you'll learn a great deal doing it. You'll also discover that hand-written GPU code is long, fiddly and married to one chip.
 
-A **compiler** is a program that turns code written in an easy language into code the machine runs. TileXe's compiler lets you write a short Python description of a kernel, and it writes the long, fiddly GPU code for you.
+A **compiler** is a program that translates code from a language that's easy to write into code the machine can run. TileXe's compiler lets you describe a kernel in a few lines of Python, in terms of **tiles**, small rectangular blocks cut from a big table of numbers, and it writes the long, careful GPU code for you. That's the "tile-level kernel compiler" in TileXe's description.
 
-The easy Python description is written in terms of **tiles**: small rectangular blocks of a big table of numbers. You'll meet tiles properly in chapter 7. For now: "tile-level kernel compiler" means "a compiler where you describe the work in blocks, and it works out which GPU worker does what."
+## What you'll build
 
-## Deliverables
+1. **A kernel library:** the same kernels written three ways (in Triton, by hand in OpenCL, and generated by TileXe), so you can hold them side by side.
+2. **A compiler:** Python in, GPU code out. The output is OpenCL C, the language of **OpenCL**, a standard way for a program to hand work to a GPU.
+3. **An inference engine:** it loads Qwen3 and chats with you. ("Inference" just means running a model that's already been trained.)
+4. **A benchmark suite:** careful, repeatable measurements of speed and accuracy.
 
-1. **A kernel library:** the same set of kernels written three ways (Triton, hand-written OpenCL, and TileXe-generated), so you can compare them.
-2. **A compiler:** Python in, GPU code (OpenCL C) out.
-3. **An inference engine:** loads Qwen3 and chats with you using TileXe's kernels. ("Inference" just means running a trained model, as opposed to training it.)
-4. **A benchmark suite:** careful, repeatable speed and accuracy measurements.
+These aren't four projects. They're layers of one program, joined at a single seam: the engine never launches a kernel itself. It asks for named operations ("multiply these matrices", "normalize this row"), and a **kernel backend** supplies them. There are three backends: plain PyTorch on the CPU (the trusted reference), your hand-written kernels, and the kernels your compiler generates. That makes the most interesting question in the project a single switch. Run the same model with `--kernels torch`, then `--kernels opencl`, then `--kernels tilexe`, and the difference between the runs is exactly what each set of kernels is worth. Chapter 17 builds this seam.
 
-They aren't four separate projects. They're layers of one program, joined at one seam: the engine never launches a kernel itself. It asks for named operations ("multiply these matrices", "normalize this row"), and a **kernel backend** supplies them. There are three: plain PyTorch on the CPU (the reference), your hand-written OpenCL kernels, and the kernels your compiler generates. So "how much faster are my kernels?" is one switch: run the same model with `--kernels torch`, then `--kernels opencl`, then `--kernels tilexe`. Chapter 17 builds this.
+All of it ships as one command, `tilexe`: `tilexe doctor` checks a laptop, `tilexe convert` prepares the model, `tilexe chat` talks to it, and `tilexe bench` measures the machine. You add each piece as you build it.
 
-All four come together as one command, `tilexe`: `tilexe doctor` checks a laptop, `tilexe convert` prepares the model, `tilexe chat` talks to it, and `tilexe bench` measures the machine. You add each part as you build it.
-
-## System overview
+## Three paths, one place to measure
 
 ![TileXe: three paths that all feed one measuring harness](diagrams/01-three-paths.drawio.svg)
 
-The Triton part is a **reference**: Triton is a well-known tile language that can't run on Iris Xe, so you run its kernels in Triton's interpreter on the laptop's CPU. That's slow, but it gives you an independent answer key for every kernel you write.
+The model path feeds the engine. The compiler path produces the kernels the engine runs. The third path is **Triton**, a well-known language for writing kernels in tiles. It can't run on Iris Xe, so you'll run it slowly on the CPU, where it serves as an independent answer key: if your kernel and Triton's agree, you can trust both.
 
-## Success criteria
+## What success looks like
 
-- Every kernel gives the same answer as a trusted reference (PyTorch).
+- Every kernel gives the same answer as a trusted reference (PyTorch, a popular Python maths library).
 - Your compiler's matmul is at least 80% as fast as your best hand-written one.
-- The model runs on your compiler's kernels and still gives the right answers, at least 80% as fast as on your hand-written ones.
-- Qwen3-0.6B chats coherently on the laptop's GPU. (The bigger Qwen3-1.7B is a stretch goal at the end.)
-- Every number you claim can be reproduced from a fresh copy of the repo.
+- Qwen3-0.6B chats coherently on the laptop's GPU, on your hand-written kernels and on your compiler's, at least 80% as fast on the second as on the first.
+- Every number you claim can be reproduced from a fresh copy of the repository.
 
-What it is **not** trying to do: beat professional tools like llama.cpp, train models, or run big models. The goal is to **understand** why things are as fast as they are.
+What it isn't trying to do is beat professional tools like llama.cpp, train models, or run big ones. The goal is to *understand*.
 
-## Names you'll see
+The [roadmap](00-roadmap.md) lays out all 22 chapters and marks where each piece gets built.
 
-You don't need to know these yet. Each one is explained when it first matters.
+## Before you go on
 
-| Name | What it is | Where it's used |
-| --- | --- | --- |
-| Iris Xe | The graphics chip (GPU) built into the laptop's Intel processor | everything runs on it |
-| OpenCL | A standard way for a program to send work to a GPU | chapter 4 onwards |
-| Triton | A popular Python language for writing GPU kernels in tiles, made for NVIDIA GPUs | chapters 8 and 13 |
-| PyTorch | A Python maths library. Its answers are the "answer key" your kernels are checked against | from chapter 4 |
-| Hugging Face | The website that hosts Qwen3's files, plus the Python libraries that load it | chapter 16 |
-| llama.cpp | A popular, well-tuned program for running models like Qwen3. Used as a speed comparison | chapter 21 |
-
-## What comes next
-
-The [roadmap](00-roadmap.md) lists all 22 chapters in reading order and marks where each phase gets built.
-
-## Review questions
-
-- In your own words: what does "running a model" mostly consist of?
-- Why might hundreds of simple workers beat a few clever ones for that job?
+- In your own words, what does running a model mostly consist of?
+- Why might hundreds of simple workers beat a few clever ones at that job?

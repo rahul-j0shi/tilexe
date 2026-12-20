@@ -1,51 +1,50 @@
 # Chapter 18: The inference engine and runtime scheduling
 
-**Prerequisites:** chapters 11 (sampling, prefill, decode), 13 (fusion plan), 17 (a correct forward pass).
-**Blueprint coverage:** section 3 (Python host), section 8 (engine interface, generation), phase 10.
+*You need: chapters 11, 13 and 17. Blueprint: sections 3 and 8, phase 10.*
 
-Chapter 17 gave you a forward pass that's correct. The **engine** wraps it into something you can chat with, then makes it faster by cutting waste around the kernels.
+Chapter 17 gave you a forward pass that's correct. The **engine** turns it into something you can talk to, then makes it quicker by cutting the waste around the kernels.
 
 ## The generation loop
 
 ![The generation loop](diagrams/18-generation-loop.drawio.svg)
 
-Sampling options: greedy (tests), and temperature, top-k, top-p (chat). Stream each token to the screen as it's chosen.
+Use greedy sampling for tests, and temperature, top-k and top-p for chat. Print each token the moment it's chosen.
 
-## Host overhead
+## The cost around the kernels
 
-At decode, each token needs hundreds of tiny kernel launches. Python and the driver add a little time to each. Four fixes:
+Every decoded token needs hundreds of tiny kernel launches, and Python and the driver add a little time to each. Four fixes:
 
-1. **Fuse the graph** using chapter 13's fusion plan: write the fused kernels by hand and add them to the ops interface as fused operations (the `torch` backend just does the unfused steps in a row). Count launches per token before and after, and report the **time saved**, not only the count.
-2. **Pre-bind kernel arguments:** set each kernel's buffers once with `set_args`, instead of passing them again on every launch.
+1. **Fuse.** Hand-write chapter 13's fused kernels and add them to the ops interface as fused operations (the `torch` backend simply runs the unfused steps in a row). Count launches per token before and after, and report the **time saved**, not just the count.
+2. **Bind arguments once.** Give each kernel its buffers once with `set_args`, instead of on every launch.
 3. **Reuse buffers** instead of allocating new ones.
-4. **Don't wait after each kernel.** Queue them all, and wait once per token with `queue.finish()`, which waits for everything queued so far.
+4. **Don't wait after each kernel.** Queue them all and wait once per token with `queue.finish()`, which waits for everything queued so far.
 
 ![Don't wait after each kernel: queue them, wait once per token](diagrams/18-host-overhead.drawio.svg)
 
-## Hybrid CPU-GPU experiment
+## The hybrid experiment
 
-Idea: prefill on the GPU (it's good at that), decode on the CPU. But on an Iris Xe laptop they share memory bandwidth (chapter 5), so the gain may be small. Measure it and report it either way. A clear "it didn't help, and here's why" is a real result.
+The idea: read the prompt on the GPU, where it shines, and write the reply on the CPU. But on this laptop the two share memory bandwidth (chapter 5), so the gain may be small. Measure it and report it either way; a clear "it didn't help, and here's why" is a real result.
 
 ![The hybrid test: GPU prefill, CPU decode, one shared memory](diagrams/18-hybrid-test.drawio.svg)
 
-## Engine interface
+## Using it
 
 ```bash
 python -m tilexe.engine.chat --model Qwen/Qwen3-0.6B --dtype int8 --kernels opencl
 tilexe chat          # the same, through the tilexe command
 ```
 
-and in Python, `engine.generate(messages, ...)`, which also reports stats: time to first token, prefill and decode tokens/s, peak memory, launches per token.
+In Python, `engine.generate(messages, ...)` streams the reply and reports its stats: time to first token, prefill and decode tokens per second, peak memory, launches per token.
 
 ## Build: phase 10
 
-Generation loop and sampling, graph fusion with launch counts, host-overhead fixes, the hybrid test, and the chat CLI.
+The generation loop and sampling, fused kernels with launch counts, the four host fixes, the hybrid test, and the chat command.
 
-The engine runs on the `opencl` backend, your hand-written kernels. Your compiler's kernels join it in chapter 22 (phase 12), whether or not the compiler is finished yet. Every kernel runs on a sensible default configuration (tile sizes and so on). Chapter 19's optional autotuner can tune them later.
+The engine runs on `opencl`, your hand-written kernels. The compiler's kernels join it in chapter 22 (phase 12), finished or not. Every kernel uses a sensible default configuration (tile sizes and so on); chapter 19's optional autotuner can improve them later.
 
-**Done when (phase 10 gate):** 0.6B int8 chats coherently on `opencl`, and launches per token are reduced.
+**Done when (phase 10 gate):** 0.6B int8 chats coherently on `opencl`, and launches per token have dropped.
 
-## Review questions
+## Before you go on
 
 - Why does waiting after every kernel slow decode down so much?
-- What would you expect from the hybrid test on a laptop with shared RAM, and why?
+- What do you expect from the hybrid test on a laptop with shared memory, and why?

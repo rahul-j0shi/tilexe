@@ -1,32 +1,26 @@
 # Chapter 2: Tensors and matrix multiplication
 
-**Prerequisites:** chapter 1.
-**Blueprint coverage:** sections 2, 6 (model shapes), 9 (GFLOPS).
+*You need: chapter 1. Blueprint: sections 2, 6 and 9.*
 
-Chapter 1 said a model is a big pile of numbers and running it is mostly multiply-add. This chapter makes that concrete. The maths is school-level: multiplying and adding, organised in tables.
+Chapter 1 promised that a model is mostly multiply-add. This chapter shows you the shape of that work, and it's school maths: multiplying, adding, and keeping things in tidy tables.
 
-## Tensors
+## Numbers in tables
 
-- One number: a **scalar**. `3.5`
-- A row of numbers: a **vector**. `[1, 2, 3]` has 3 elements.
-- A table: a **matrix**. 2 rows × 3 columns is written as shape `[2, 3]`.
-- Any number of dimensions: a **tensor**. "Tensor" is just the general word.
+A single number is a **scalar**: `3.5`. A row of them is a **vector**: `[1, 2, 3]` has three elements. A table is a **matrix**, and its **shape** says how big each side is: two rows of three numbers is shape `[2, 3]`. Give a table any number of dimensions and the general word is **tensor**.
 
-The **shape** says how big each dimension is. In Qwen3-0.6B, the Q projection weight (chapter 12) turns 1,024 inputs into 2,048 outputs, so it is a matrix of 1,024 × 2,048: about 2 million numbers.
+Real shapes are large. In Qwen3-0.6B, one weight matrix turns 1,024 numbers into 2,048, so it is a 1,024 × 2,048 table: about two million numbers, for one small step of one layer.
 
-## Memory layout
+## How a table lives in memory
 
-Memory is one long line of slots. A `[2, 3]` matrix is stored row by row (**row-major**):
+Memory has no rows. It is one long line of numbered slots, so a matrix is laid out row after row, an arrangement called **row-major**:
 
 ![A matrix is stored row by row in one long line of memory](diagrams/02-row-major-memory.drawio.svg)
 
-To find row `r`, column `c`: slot `r × 3 + c`. The `3` (how far you jump to get to the next row) is called the **stride**. This matters later: reading neighbouring slots is fast, jumping around is slow.
+To find row `r`, column `c` of a `[2, 3]` matrix, go to slot `r × 3 + c`. That `3`, the distance from one row to the next, is the **stride**. Hold on to one consequence, because the whole project leans on it: reading neighbouring slots is fast, and jumping around is slow.
 
 ## Matrix multiplication
 
-`C = A × B`, where A is `[M, K]` and B is `[K, N]`, gives C of shape `[M, N]`.
-
-Each output `C[i][j]` = take row `i` of A, take column `j` of B, multiply them element by element, add it all up.
+Multiply A, shape `[M, K]`, by B, shape `[K, N]`, and you get C, shape `[M, N]`. Each entry `C[i][j]` is made the same way: walk along row `i` of A and down column `j` of B, multiply the pairs, add them up.
 
 ```text
 A = [1 2 3]     B = [1 0]      C[0][0] = 1·1 + 2·2 + 3·0 = 5
@@ -35,44 +29,42 @@ A = [1 2 3]     B = [1 0]      C[0][0] = 1·1 + 2·2 + 3·0 = 5
                                C[1][1] = 4·0 + 5·1 + 6·1 = 11
 ```
 
-Every output is K multiply-adds. There are M × N outputs. So a matmul is **M × N × K multiply-adds**.
+Every output costs K multiply-adds, and there are M × N outputs. So one **matmul**, as everyone calls it, is **M × N × K multiply-adds**.
 
 ![Matmul: each output is one row of A times one column of B, added up](diagrams/02-matmul.drawio.svg)
 
-## Counting work in FLOPs
+## Counting the work
 
-A **FLOP** is one floating-point operation: one multiply, or one add. A multiply-add is 2 FLOPs.
+A **FLOP** is one floating-point operation, one multiply or one add, so a multiply-add is two. A matmul therefore costs **2 × M × N × K FLOPs**; for M = N = K = 1024, about 2.1 billion.
 
-So a matmul costs **2 × M × N × K FLOPs**. For M = N = K = 1024 that's about 2.1 billion FLOPs.
+Speed is FLOPs per second, usually in **GFLOPS**, billions per second. If that matmul finishes in 2 ms, you achieved about 1,070 GFLOPS. That's how you'll grade every matmul you write.
 
-**GFLOPS** = billions of FLOPs per second. If that matmul takes 2 ms, you achieved about 1,070 GFLOPS. This is how you'll grade every matmul kernel.
+## The special case of one row
 
-## Matrix-vector multiplication (GEMV)
-
-When M = 1, A is a single row (a vector) and the matmul becomes **vector × matrix**, called **GEMV** (short for "general matrix-vector multiply"). In the model this happens when you generate one new word at a time. It looks like a tiny matmul, but chapter 6 shows it behaves completely differently, because each weight is used only once.
+When M = 1, A is a single row and the matmul becomes a vector times a matrix, known as **GEMV** (general matrix-vector multiply). It happens every time the model produces one new word. It looks like a small matmul, but chapter 6 will show it behaves like a different creature entirely, because each weight is used exactly once.
 
 ![GEMV: when M = 1, the matmul becomes a vector times a matrix](diagrams/02-gemv.drawio.svg)
 
-## Data types
+## How big is a number
 
-Each number takes some bytes. The format is the **dtype**:
+Every number takes some bytes, and its format is its **dtype** (data type):
 
 | dtype | bytes | what it's like |
 | --- | --- | --- |
-| fp32 | 4 | a normal floating-point number (one with a decimal point), ~7 significant digits |
-| fp16 | 2 | half the size, ~3 digits, max value 65,504 |
-| bf16 | 2 | same size as fp16, fewer digits, but the same huge range as fp32 |
-| int8 | 1 | whole numbers from -128 to 127 |
-
-Smaller formats mean fewer bytes to move and store, at the cost of accuracy. Chapter 9 is all about this trade.
+| fp32 | 4 | an ordinary number with a decimal point, about 7 significant digits |
+| fp16 | 2 | half the size, about 3 digits, and nothing above 65,504 |
+| bf16 | 2 | the same size as fp16 with fewer digits, but fp32's huge range |
+| int8 | 1 | whole numbers from −128 to 127 |
 
 ![One number, four sizes: each box is one byte](diagrams/02-dtypes.drawio.svg)
 
-## Relevance to TileXe
+Smaller formats mean fewer bytes to store and move, paid for in accuracy. Chapter 9 is about striking that bargain well.
 
-Almost every step of Qwen3 is a matmul: the current data `[M, K]` times a weight matrix `[K, N]`. Here M is how many tokens (pieces of text, chapter 11) are processed at once: the whole prompt when reading it, or just 1 when generating. The blueprint's section 6 lists every weight matrix, like "Gate projection 1024 → 3072", which means K = 1024 numbers go in and N = 3072 come out.
+## Where this shows up
 
-## Review questions
+Almost every step of Qwen3 is a matmul: the current data, `[M, K]`, times a weight matrix, `[K, N]`. M is how many **tokens** (pieces of text, met properly in chapter 11) are processed at once: the whole prompt while reading it, or just 1 while writing the reply. When the blueprint lists "Gate projection 1024 → 3072", it means K = 1,024 numbers go in and N = 3,072 come out.
 
-- What's the shape of C if A is `[32, 1024]` and B is `[1024, 3072]`? How many FLOPs?
-- Why is the 0.6B-parameter model about 1.2 GB in fp16?
+## Before you go on
+
+- What's the shape of C if A is `[32, 1024]` and B is `[1024, 3072]`? How many FLOPs does it take?
+- Why is the 0.6-billion-weight model about 1.2 GB in fp16?
